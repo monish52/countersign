@@ -96,7 +96,8 @@ app.MapGet("/box/live", async (HttpContext http, BoxState box, ScaleWatcher scal
     catch (OperationCanceledException) { } // the page was closed
 });
 
-app.MapPost("/box/scan", (Work w, BoxState box) => box.Record(EventTypes.Scan, w.SampleId, w.Step));
+app.MapPost("/box/scan", (Work w, BoxState box) => box.Record(EventTypes.Scan, w.SampleId, w.Step, unit: w.Place));
+app.MapPost("/box/plate-label", (Work w, BoxState box) => box.Record(EventTypes.PlateLabel, w.SampleId, w.Step));
 app.MapPost("/box/scale/work", (Work w, ScaleWatcher scale) => scale.WorkingOn(w.SampleId, w.Step));
 app.MapPost("/box/scale/clear", () => (scaleLink as PracticeScale)?.TakeOff()); // a real scale is cleared by hand
 app.MapPost("/box/scale/save", (Work w, ScaleWatcher scale) => scale.Save(w.SampleId, w.Step));
@@ -245,7 +246,8 @@ static object Snapshot(BoxState box, ScaleWatcher scale)
 namespace Countersign.Box
 {
     /// <param name="Type">The kind of reading this step waits for.</param>
-    public sealed record Work(string SampleId, string Step, string? Type = null);
+    /// <param name="Place">The code on the door or the machine, scanned together with the plate.</param>
+    public sealed record Work(string SampleId, string Step, string? Type = null, string? Place = null);
 
     /// <summary>What a practice machine should give.</summary>
     public sealed record Amount(string SampleId, double Value);

@@ -38,6 +38,12 @@ public static class Rules
         UnsavedWeighing = "UNSAVED_WEIGHING",
         TypedByHand = "TYPED_BY_HAND";
 
+    // Seen by following a plate from its label to its count
+    public const string WrongOrder = "WRONG_ORDER",
+        CountedTooSoon = "COUNTED_TOO_SOON",
+        IncubatorOutOfRange = "INCUBATOR_OUT_OF_RANGE",
+        IncubatorNotWatched = "INCUBATOR_NOT_WATCHED";
+
     // Stickers
     public const string StickerUnknown = "STICKER_UNKNOWN",
         StickerWrongSample = "STICKER_WRONG_SAMPLE",

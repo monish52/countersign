@@ -14,7 +14,8 @@ public sealed record DirectInput(
     IReadOnlyList<BoxEvent> Events,
     IReadOnlyList<SetAside> NotUsed,
     IReadOnlyList<TypedIn> Typed,
-    Func<long, DateTime> ToLocal
+    Func<long, DateTime> ToLocal,
+    IReadOnlyList<BoxEvent>? Temperatures = null
 );
 
 /// <param name="Used">The reading that counts, for each step that has one.</param>
@@ -57,14 +58,18 @@ public sealed class DirectChecker
             CheckPhoto(step);
         }
         CheckUnplaced();
+        CheckWarming();
         CheckResult(result);
-        var missing = method.Steps.Where(s => s.EventType != EventTypes.Scan && !used.ContainsKey(s.Key) && TypedFor(s) is null).ToList();
+        var missing = method.Steps.Where(s => !NotAReading(s) && !used.ContainsKey(s.Key) && TypedFor(s) is null).ToList();
         return new(result, used, missing, [.. found.OrderBy(f => f.Severity)]);
     }
 
+    /// <summary>A scan or a printed label shows that something happened. It gives no number.</summary>
+    static bool NotAReading(StepDef step) => step.EventType is EventTypes.Scan or EventTypes.PlateLabel;
+
     /// <summary>The readings of one step, oldest first. A weight nobody saved is a reading too: somebody saw it.</summary>
     IEnumerable<BoxEvent> ReadingsOf(StepDef step) =>
-        input.Events.Where(e => e.Step == step.Key && e.Type == step.EventType && e.Type != EventTypes.Scan).OrderBy(e => e.At).ThenBy(e => e.Seq);
+        input.Events.Where(e => e.Step == step.Key && e.Type == step.EventType && !NotAReading(step)).OrderBy(e => e.At).ThenBy(e => e.Seq);
 
     IEnumerable<BoxEvent> UnsavedOf(StepDef step) =>
         step.EventType == EventTypes.Weight ? input.Events.Where(e => e.Step == step.Key && e.Type == EventTypes.WeightUnsaved) : [];
@@ -96,17 +101,11 @@ public sealed class DirectChecker
 
     void CheckScan(StepDef step)
     {
-        if (step.EventType != EventTypes.Scan || input.Events.Any(e => e.Type == EventTypes.Scan && e.Step == step.Key))
+        if (!NotAReading(step) || input.Events.Any(e => e.Type == step.EventType && e.Step == step.Key))
             return;
-        Add(
-            Rules.NeverScanned,
-            Severity.Major,
-            "The sample was never scanned",
-            "Nothing shows that this sample reached the bench. Ask where it was tested.",
-            step,
-            "No scan",
-            []
-        );
+        var missing = step.IfMissing
+            ?? new(Severity.Major, "The sample was never scanned", "Nothing shows that this sample reached the bench. Ask where it was tested.");
+        Add(Rules.NeverScanned, missing.Severity, missing.Title, missing.Detail, step, "No scan", []);
     }
 
     /// <summary>Every reading that doesn't count has to be explained, and one that would have failed the test is never a small matter.</summary>
@@ -196,6 +195,67 @@ public sealed class DirectChecker
                 step,
                 "No count",
                 [e]
+            );
+    }
+
+    /// <summary>Follows a plate through the incubator: in the right order, for long enough, and at the right heat.</summary>
+    void CheckWarming()
+    {
+        if (method.Warming is not { } w || input.Events.LastOrDefault(e => e.Type == EventTypes.Scan && e.Step == w.From) is not { } into)
+            return;
+        var step = method.Step(w.From);
+        // Each step of the journey has to come after the one before it.
+        BoxEvent? last = null;
+        foreach (var s in method.Steps)
+        {
+            var e = used.GetValueOrDefault(s.Key) ?? input.Events.FirstOrDefault(x => x.Step == s.Key && x.Type == s.EventType);
+            if (e is null)
+                continue;
+            if (last is not null && e.At < last.At)
+                Add(
+                    Rules.WrongOrder,
+                    Severity.Major,
+                    "The steps were done in the wrong order",
+                    $"\"{s.Label}\" came before the step it should follow.",
+                    s,
+                    $"{input.ToLocal(e.At):d MMM HH:mm}",
+                    [e, last]
+                );
+            last = e;
+        }
+        if (!used.TryGetValue(w.Until, out var end) || end.At <= into.At)
+            return;
+        var hours = (end.At - into.At) / 3_600_000.0;
+        if (hours < w.MinHours)
+            Add(
+                Rules.CountedTooSoon,
+                Severity.Critical,
+                "The plate was counted too soon",
+                $"It needs {w.MinHours} hours of warmth. Germs that were there may not have shown yet.",
+                method.Step(w.Until),
+                $"{hours.ToString("F0", CultureInfo.InvariantCulture)} hours",
+                [into, end]
+            );
+        var heat = (input.Temperatures ?? []).Where(t => t.Value is not null && t.At >= into.At && t.At <= end.At).ToList();
+        if (heat.Count == 0)
+            Add(
+                Rules.IncubatorNotWatched,
+                Severity.Major,
+                "Nobody knows how warm the plate was",
+                "The incubator sent no temperature while this plate was inside.",
+                step,
+                "No temperature",
+                [into]
+            );
+        else if (heat.MaxBy(t => Math.Max(w.Low - t.Value!.Value, t.Value.Value - w.High)) is { } worst && (worst.Value < w.Low || worst.Value > w.High))
+            Add(
+                Rules.IncubatorOutOfRange,
+                Severity.Major,
+                worst.Value < w.Low ? "The incubator was too cold" : "The incubator was too hot",
+                $"It should stay between {w.Low} and {w.High} °C while the plate is inside.",
+                step,
+                $"{Number(worst.Value!.Value, 1)} °C at {input.ToLocal(worst.At):d MMM HH:mm}",
+                [worst]
             );
     }
 

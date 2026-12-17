@@ -307,7 +307,7 @@ public sealed class Seeder(Db db, OfflineReader reader, IConfiguration config, I
                     "count" => Methods.Germs,
                     "sum" => Methods.Water,
                     "hidden-run" or "target" or "unsaved" => Methods.Strength,
-                    _ => Methods.All[i % 3],
+                    _ => Methods.OnPaper[i % 3],
                 };
                 plans.Add(Make(rng, $"S-{++number}", m, day + (9 + k * 2) * Hour + rng.Next(40) * Min, i, t));
             }

@@ -22,6 +22,8 @@ public sealed class Lab(Db db, ReaderChoice readers, Live live, IConfiguration c
         if (r.Product.Length > 120 || r.Batch.Length > 60)
             throw new RuleBroken("That product or batch name is too long.");
         var method = Methods.All.FirstOrDefault(m => m.Id == r.MethodId) ?? throw new RuleBroken("Choose a test.");
+        if (r.OnPaper && !Methods.OnPaper.Contains(method))
+            throw new RuleBroken("There is no paper form for this test.");
         string product = r.Product.Trim(),
             batch = r.Batch.Trim();
         var id = db.Write(c =>

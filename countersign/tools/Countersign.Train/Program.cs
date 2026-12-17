@@ -109,7 +109,7 @@ int ok = 0,
     unsure = 0;
 for (var seed = 1000; seed < 1100; seed++)
 {
-    var m = Methods.All[seed % 3];
+    var m = Methods.OnPaper[seed % 3];
     var values = m.Fields.ToDictionary(
         f => f.Key,
         f =>

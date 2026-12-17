@@ -65,7 +65,7 @@ public sealed class Readings(Db db, Live live, Auth auth)
         {
             var sample = MustBeOpen(c, sampleId, by);
             var step = Methods.Get(sample.MethodId).Steps.FirstOrDefault(s => s.Key == stepKey) ?? throw new RuleBroken("This test has no such step.");
-            if (step.EventType == EventTypes.Scan)
+            if (step.EventType is EventTypes.Scan or EventTypes.PlateLabel)
                 throw new RuleBroken("A scan can't be typed in.");
             if (Check(c, sample).Used.ContainsKey(stepKey))
                 throw new RuleBroken("A machine already gave this reading, so it can't be typed over.");
@@ -124,6 +124,8 @@ public sealed class Readings(Db db, Live live, Auth auth)
                 throw new RuleBroken("A sheet has been added, so this test stays on paper.");
             if (s.OnPaper == on)
                 return;
+            if (on && !Methods.OnPaper.Any(m => m.Id == s.MethodId))
+                throw new RuleBroken("There is no paper form for this test.");
             c.Execute("UPDATE samples SET onPaper = @on WHERE id = @sampleId", new { on, sampleId });
             Audit.Add(
                 c,
@@ -146,9 +148,32 @@ public sealed class Readings(Db db, Live live, Auth auth)
                 Store.Counted(c, Store.EventsOf(c, sample.Id)),
                 NotUsed(c, sample.Id),
                 TypedIn(c, sample.Id),
-                Clock.Local
+                Clock.Local,
+                Temperatures(c, sample)
             )
         );
+
+    /// <summary>What the incubator said while this plate was inside it.</summary>
+    static List<BoxEvent> Temperatures(NpgsqlConnection c, SampleRow s) =>
+        Methods.Get(s.MethodId).Warming is not { } w
+            ? []
+            :
+            [
+                .. c.Query<BoxEvent>(
+                    """
+                    SELECT * FROM events WHERE type = 'temperature'
+                        AND at >= (SELECT MAX(at) FROM events WHERE sampleId = @Id AND step = @From)
+                        AND at <= COALESCE((SELECT MAX(at) FROM events WHERE sampleId = @Id AND step = @Until), 9223372036854775807)
+                    ORDER BY at
+                    """,
+                    new
+                    {
+                        s.Id,
+                        w.From,
+                        w.Until,
+                    }
+                ),
+            ];
 
     public static List<SetAside> NotUsed(NpgsqlConnection c, string sampleId) =>
         [
@@ -195,7 +220,7 @@ public sealed class Readings(Db db, Live live, Auth auth)
                 s.Id,
             }
         ) ?? throw new NotHere("This test has no such reading.");
-        if (e.Type is EventTypes.Scan or EventTypes.Label)
+        if (e.Type is EventTypes.Scan or EventTypes.Label or EventTypes.PlateLabel)
             throw new RuleBroken("Only a reading can be left out.");
         return e;
     }
