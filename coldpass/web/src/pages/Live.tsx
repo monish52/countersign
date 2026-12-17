@@ -36,8 +36,8 @@ export default function Live() {
         <h1 className="text-2xl font-semibold">Five blood sites, one shared stock</h1>
         <p className="mt-1 max-w-[92ch] text-soft">
           Coldpass moves bags to where they will be used, and signs a record showing each one stayed cold.{' '}
-          <b className="font-medium text-ink">We tested this idea and dropped it.</b> Most of the saving comes from sharing stock, which
-          others already sell.{' '}
+          <b className="font-medium text-ink">We built it to find out what saves the most blood.</b> The answer was sharing the stock, more
+          than proving the cold.{' '}
           <Link to="/worth-it" className="text-pen underline">
             See the numbers
           </Link>

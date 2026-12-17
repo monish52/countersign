@@ -304,7 +304,7 @@ public sealed class PracticePort : IPortLink
 /// Speaks for the practice incubator: a temperature every hour. The free host sleeps when nobody visits, and a real incubator would
 /// not, so at the start it also hands over what it logged while the box was off.
 /// </summary>
-public sealed class PracticeIncubator(PracticePort port, BoxState box, ILogger<PracticeIncubator> log) : BackgroundService
+public sealed class PracticeIncubator(PracticePort port, BoxState box) : BackgroundService
 {
     const long Hour = 3_600_000;
     const int MostDays = 40;
@@ -313,18 +313,27 @@ public sealed class PracticeIncubator(PracticePort port, BoxState box, ILogger<P
     {
         while (!box.Joined) // nothing can be signed before that
             await Task.Delay(500, stop);
-        try
-        {
-            if ((await box.Head()).LastHeat is { } last)
-                CatchUp(last, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-        }
-        catch (Exception e) when (!stop.IsCancellationRequested)
-        {
-            log.LogWarning("The incubator's own log could not be added: {Reason}", e.Message);
-        }
+        if (await LastHeat(stop) is { } last)
+            CatchUp(last, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         using var hour = new PeriodicTimer(TimeSpan.FromHours(1));
         do port.Send($"IN-01,{Warmth().ToString("F1", CultureInfo.InvariantCulture)},C");
         while (await hour.WaitForNextTickAsync(stop));
+    }
+
+    /// <summary>After a restart the box is often awake before the server is, so it asks until it gets an answer.</summary>
+    async Task<long?> LastHeat(CancellationToken stop)
+    {
+        while (true)
+        {
+            try
+            {
+                return (await box.Head()).LastHeat;
+            }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !stop.IsCancellationRequested)
+            {
+                await Task.Delay(3000, stop);
+            }
+        }
     }
 
     /// <summary>One temperature for every four hours it missed, with the time the incubator measured it.</summary>

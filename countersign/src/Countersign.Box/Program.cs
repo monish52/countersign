@@ -41,11 +41,7 @@ builder.Services.AddSingleton<IMachine>(plateCamera).AddSingleton<IMachine>(disp
 builder.Services.AddHostedService<Sender>();
 var practiceLab = config.GetValue("Practice", false);
 if (practiceLab)
-    builder.Services.AddHostedService(p => new PracticeIncubator(
-        incubator,
-        p.GetRequiredService<BoxState>(),
-        p.GetRequiredService<ILogger<PracticeIncubator>>()
-    ));
+    builder.Services.AddHostedService(p => new PracticeIncubator(incubator, p.GetRequiredService<BoxState>()));
 
 var app = builder.Build();
 app.UseCors();

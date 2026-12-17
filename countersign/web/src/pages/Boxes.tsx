@@ -120,9 +120,9 @@ function BoxCard({ box: b, admin }: { box: BenchBox; admin: boolean }) {
         <>
           <MachineTable machines={b.machines} />
           <div className="bg-glass px-5 py-4">
-            <div className="mb-2 flex justify-between text-sm text-digit-dim">
-              <span>Newest test readings. The numbers in between are the incubator's.</span>
-              <span>
+            <div className="mb-2 flex flex-wrap justify-between gap-x-4 text-sm text-digit-dim">
+              <span>Newest test readings. Missing numbers are the incubator's.</span>
+              <span className="whitespace-nowrap">
                 Key <span className="font-mono">{b.fingerprint}</span>
               </span>
             </div>

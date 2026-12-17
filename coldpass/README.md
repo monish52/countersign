@@ -2,7 +2,7 @@
 
 **No proof, no release.** Coldpass lets five blood sites share one stock, and gives every bag a signed record showing it stayed cold.
 
-**This is an idea we tested and dropped.** The comparison page shows why: most of the saving comes from ordinary stock sharing, which others already sell.
+**This is an idea we built, measured and set aside.** The comparison page shows what we learned: most of the saving comes from sharing the stock, which is ordinary software.
 
 **It is a practice network and must never be used for real blood.**
 

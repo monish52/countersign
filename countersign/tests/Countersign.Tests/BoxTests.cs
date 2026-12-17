@@ -864,7 +864,7 @@ public sealed class BoxTests : IDisposable
     public async Task The_incubator_hands_over_what_it_logged_while_the_box_was_off()
     {
         var box = await Started();
-        var incubator = new PracticeIncubator(new PracticePort(), box, NullLogger<PracticeIncubator>.Instance);
+        var incubator = new PracticeIncubator(new PracticePort(), box);
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         const long hour = 3_600_000;
         incubator.CatchUp(now - 30 * hour, now);

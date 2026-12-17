@@ -39,6 +39,24 @@ test('every step of the guided demo points at something on the page', async ({ p
   }
 })
 
+test('the guide never covers the button it asks for', async ({ page }) => {
+  await signIn(page, 'Farah')
+  await page.getByRole('button', { name: 'Guided demo' }).click()
+  const guide = page.getByRole('region', { name: 'Guided demo' })
+  const free = async (name: string) => {
+    const button = page.getByRole('button', { name, exact: true }).first()
+    await expect(button).toBeVisible()
+    await page.waitForTimeout(800)
+    const [a, b] = [(await button.boundingBox())!, (await guide.boundingBox())!]
+    expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, name).toBe(true)
+  }
+  await guide.getByRole('button', { name: 'Go to step 5' }).click()
+  await free("It's a real problem")
+  await guide.getByRole('button', { name: 'Go to step 4' }).click()
+  await page.getByRole('button', { name: 'Continue as Meera N' }).click()
+  await free('Take the photo')
+})
+
 test('the dashboard agrees with the list of tests', async ({ page }) => {
   await signIn(page, 'Farah')
   const token = await page.evaluate(() => sessionStorage.getItem('token'))

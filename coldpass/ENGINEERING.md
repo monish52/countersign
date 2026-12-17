@@ -28,7 +28,7 @@ How Coldpass is built, what was left out on purpose, and what real use would nee
 
 ## Left out on purpose
 
-This is a demo of an idea we tested and dropped. **In production we would do all of these.**
+This is a demo of an idea we tested and set aside. **In production we would do all of these.**
 
 | Left out | Why | In production |
 |---|---|---|
@@ -46,7 +46,7 @@ This is a demo of an idea we tested and dropped. **In production we would do all
 
 **Is the saving real?** No. It shows how the parts compare in made-up months. The page shows the best and worst run beside each average.
 
-**Why show a dropped idea?** Because the numbers are why we dropped it. Most of the saving is ordinary software.
+**Why show an idea we set aside?** Because the measurement is the useful part. Most of the saving is ordinary software, so the effort went into Countersign.
 
 ## How to check it
 

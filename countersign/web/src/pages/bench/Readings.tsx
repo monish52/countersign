@@ -1,6 +1,6 @@
 import { Undo2 } from 'lucide-react'
 import { useState } from 'react'
-import { type BoxEvent, clock, num, refOf, type SampleFull, type Step } from '../../api'
+import { type BoxEvent, num, refOf, type SampleFull, type Step, when } from '../../api'
 import { decimalsFor, show } from '../../readings'
 import { Button, Dialog } from '../../ui'
 
@@ -38,7 +38,7 @@ export function ReadingList({
               <span className={`font-mono text-[15px] ${why ? 'text-soft line-through' : ''}`}>
                 {isScan ? (e.unit ? `Scanned at ${e.unit}` : e.type === 'scan' ? 'Scanned' : 'Label printed') : show(d, e)}
               </span>
-              <span className="text-soft">{clock(e.at)}</span>
+              <span className="text-soft">{when(e.at)}</span>
             </div>
             {why && <p className="mt-0.5 text-soft">Not used: {why.reason}</p>}
             {!isScan && !why && !counts && <p className="mt-0.5 text-bad">Not used, and no reason given</p>}
@@ -65,7 +65,7 @@ export function ReadingList({
             <span className="font-mono text-[15px]">
               {num(typed.value, decimalsFor(d, step.key))} {step.unit}
             </span>
-            <span className="text-soft">{clock(typed.typedAt)}</span>
+            <span className="text-soft">{when(typed.typedAt)}</span>
           </div>
           <p className="mt-0.5 text-warn">Typed by hand. The officer will see that.</p>
         </li>

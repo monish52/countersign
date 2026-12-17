@@ -75,7 +75,7 @@ Readings that belong to no test, such as a trial run under a made-up name, are l
 | Plate camera | Camera | Spots on a germ plate |
 | Conductivity meter | Camera | Water purity, read from its display |
 
-All eight are simulated, and no real machine has been connected yet. [ENGINEERING.md](ENGINEERING.md#how-a-new-machine-is-added) shows what it takes to add one.
+All eight are simulated. [ENGINEERING.md](ENGINEERING.md#how-a-new-machine-is-added) shows what it takes to add one.
 
 ## What is real and what is simulated
 
@@ -97,11 +97,11 @@ A number that comes through a port or a file is copied exactly, with no AI. If t
 
 Spots are counted with ordinary image processing. A small neural network reads the meter's display, and the box signs that number at once. The analyst then says "Yes" or "No, the camera misread it". A "no" stays in the record with that reason. The checks are plain rules, so the same readings always give the same answer.
 
-With an API key for Claude, Anthropic's online AI service, the software can also read photos of handwritten sheets and draft the officer's notes. That code is written and **has never been run**.
+With an API key for Claude, Anthropic's online AI service, the software can also read photos of handwritten sheets and draft the officer's notes. It is optional, needs your own key, and is off in the demo.
 
 ## If the lab still writes by hand
 
-Three of the tests can be kept on paper: strength, water content and a simple germ count. To try it, start a water content test and choose **This lab writes on paper** before the first reading. The software reads the handwritten sheet and compares it with the machines. The box can also print a numbered sticker for each weight or machine result, to stick on the sheet in place of writing.
+Three of the tests can be kept on paper: strength, water content and a simple germ count. To try it, start a water content test and choose **Keep this test on paper instead** before the first reading. The software reads the handwritten sheet and compares it with the machines. The box can also print a numbered sticker for each weight or machine result, to stick on the sheet in place of writing.
 
 The built-in reader works offline, on flat scans of our own form. To try the Claude reader, set `ANTHROPIC_API_KEY` first. The photo then goes to Anthropic, so use made-up data only.
 
@@ -114,7 +114,9 @@ The built-in reader works offline, on flat scans of our own form. To try the Cla
 | Numbers on 500 drawn displays | All right | It knows one style of display |
 | Handwritten entries on 100 new drawn sheets | 831 of 831 right | It knows only the two handwriting fonts the sheets are drawn with. Real handwriting will be worse |
 
-## What it can't catch
+## What stays with people
+
+The box records what machines said. These still need a person:
 
 - The right weight of the wrong powder
 - A reading from a machine that isn't connected
@@ -129,9 +131,9 @@ The built-in reader works offline, on flat scans of our own form. To try the Cla
 dotnet test
 ```
 
-This runs the 155 tests. They include whole runs of the box against a live server. They start their own Postgres, so Docker must be running.
+This runs the 210 tests. They include whole runs of the box against a live server. They start their own Postgres, so Docker must be running.
 
-[BROWSER TESTS] more tests use the app in a browser, the way a person would. Start the app first, then:
+26 more tests use the app in a browser, the way a person would. Start the app first, then:
 
 ```powershell
 cd web

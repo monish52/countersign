@@ -158,4 +158,4 @@ The demo has to start with one command and run on a free host. Each item below a
 dotnet test
 ```
 
-155 tests. Docker has to be running, because they start a real Postgres. [BROWSER TESTS] browser tests run separately, with `npm run e2e` in `web`, against an app that is already running.
+210 tests. Docker has to be running, because they start a real Postgres. 26 browser tests run separately, with `npm run e2e` in `web`, against an app that is already running.

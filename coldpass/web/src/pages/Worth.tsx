@@ -28,7 +28,7 @@ export default function Worth() {
   return (
     <Page
       title="Is it worth it?"
-      lead="Not enough, so we dropped it: most of the saving is ordinary stock sharing, which others already sell. To check, we ran the same made-up months four ways. Donations, requests, fridge faults and returned bags are identical. The network isn't told the true demand: its first guess for each site is up to 40% wrong."
+      lead="Sharing the stock does most of the work, and proof of cold adds a little. That is ordinary software, so we set this idea aside. To find out, we ran the same made-up months four ways. Donations, requests, fridge faults and returned bags are identical. The network isn't told the true demand: its first guess for each site is up to 40% wrong."
     >
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_350px]">
         <div className="space-y-6">

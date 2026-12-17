@@ -1,7 +1,7 @@
 import { ArrowLeft, ArrowRight, X } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { type SampleLine, useGet } from './api'
 import { Button, useToast } from './ui'
 
@@ -32,6 +32,8 @@ async function point(spot: string) {
 export default function Guide({ onClose }: { onClose: () => void }) {
   const [at, setAt] = useState(() => Number(sessionStorage.getItem('guide-step') ?? 0))
   const go = useNavigate()
+  // On these pages the buttons a step talks about are on the right, so the card keeps to the left.
+  const left = /^\/(bench|review)/.test(useLocation().pathname)
   const all = useGet<SampleLine[]>('/samples').data
   const samples = all ?? []
   // A test keeps its problems after a person has decided them, so these two can still be shown then.
@@ -111,6 +113,7 @@ export default function Guide({ onClose }: { onClose: () => void }) {
   return (
     <div ref={room} className="no-print pointer-events-none fixed inset-2 z-40">
       <motion.section
+        key={left ? 'left' : 'right'}
         aria-label="Guided demo"
         data-guide-card
         drag
@@ -119,7 +122,7 @@ export default function Guide({ onClose }: { onClose: () => void }) {
         dragMomentum={false}
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="glass pointer-events-auto absolute right-4 bottom-4 w-[340px] cursor-grab p-4 max-sm:right-0 max-sm:bottom-0 max-sm:w-[calc(100vw-84px)] shadow-[0_24px_60px_-18px_rgb(22_35_31/.6)] active:cursor-grabbing"
+        className={`glass pointer-events-auto absolute ${left ? 'left-[84px] lg:left-[232px]' : 'right-4'} bottom-4 w-[360px] cursor-grab p-4 max-sm:right-0 max-sm:left-auto max-sm:bottom-0 max-sm:w-[calc(100vw-84px)] shadow-[0_24px_60px_-18px_rgb(22_35_31/.6)] active:cursor-grabbing`}
       >
         <div className="flex items-start justify-between gap-3">
           <h2 className="text-lg font-semibold text-white">{s.title}</h2>
@@ -137,7 +140,7 @@ export default function Guide({ onClose }: { onClose: () => void }) {
             This one is already finished. Go to the next step, or start the practice lab again from your name below the menu.
           </p>
         )}
-        <div className="mt-4 flex items-center gap-2">
+        <div className="mt-4 flex items-center gap-1.5">
           <span className="mr-auto text-sm text-digit-dim sm:hidden">
             {at + 1} of {steps.length}
           </span>
