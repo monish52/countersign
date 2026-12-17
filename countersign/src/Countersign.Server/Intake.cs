@@ -41,6 +41,7 @@ public sealed class Intake(Db db, Live live)
         if (events.Count > MaxBatch)
             throw new RuleBroken($"Send at most {MaxBatch} records at a time.");
         var samples = new HashSet<string>();
+        var heat = new List<BoxEvent>();
         var receipt = db.Write(c =>
         {
             var box = c.QueryFirstOrDefault<BoxRow>("SELECT * FROM boxes WHERE id = @BoxId", new { d.BoxId });
@@ -72,6 +73,8 @@ public sealed class Intake(Db db, Live live)
                 (box.LastSeq, box.LastHash) = (e.Seq, e.Hash);
                 if (e.SampleId is null || c.QueryFirstOrDefault<SampleRow>("SELECT * FROM samples WHERE id = @SampleId", e) is not { } sample)
                 {
+                    if (e.Type == EventTypes.Temperature)
+                        heat.Add(e);
                     if (Report.IsReading(e))
                         Audit.Add(c, box.Name, "Reading with no test", box.Id, $"Record {e.Seq} belongs to no test. {Report.NameGiven(e)}".TrimEnd());
                     continue;
@@ -90,6 +93,8 @@ public sealed class Intake(Db db, Live live)
                     box.Id,
                 }
             );
+            foreach (var id in Comparison.LateHeat(c, heat, Clock.Now()))
+                samples.Add(id);
             foreach (var s in samples)
                 Comparison.Run(c, s, Clock.Now());
             return new(box.LastSeq, problem);

@@ -349,6 +349,45 @@ public class DirectTests(ServerFixture server) : IClassFixture<ServerFixture>
     }
 
     [Fact]
+    public async Task A_hot_night_that_arrives_after_the_approval_raises_a_problem_on_the_plate()
+    {
+        using var fresh = new ServerFixture();
+        var (meera, farah) = (await fresh.As("meera"), await fresh.As("farah"));
+        const long hour = 3_600_000;
+        var start = Now - 40 * 24 * hour; // before the practice incubator began to speak
+        var id = await NewTest(meera, "air-plate", "HOT-NIGHT");
+        var (log, box) = await fresh.Box();
+        BoxEvent Heat(int h, double degrees) => log.Record(EventTypes.Temperature, start + h * hour, null, null, degrees, "°C", machine: "IN-01");
+        await Deliver(
+            box,
+            [
+                log.Record(EventTypes.PlateLabel, start - 2 * hour, id, "label"),
+                log.Record(EventTypes.Scan, start - hour, id, "collect"),
+                log.Record(EventTypes.Run, start - hour + 1, id, "air", 1000, "L"),
+                log.Record(EventTypes.Scan, start, id, "warm"),
+                .. Enumerable.Range(0, 8).Select(i => Heat(i * 10, 32.4)),
+            ]
+        );
+        await meera.PutAsJsonAsync($"/api/samples/{id}/typed/plate", new { value = 2 });
+        using (var c = new Db(fresh.Database).Open())
+            c.Execute("UPDATE typed SET typedAt = @at WHERE sampleId = @id", new { id, at = start + 72 * hour });
+        await Finish(meera, id);
+        var typed = Assert.Single((await Get(farah, id)).GetProperty("findings").EnumerateArray()).GetProperty("id").GetInt64();
+        var cleared = new
+        {
+            yes = false,
+            note = "The camera was broken that day",
+            pin = "1234",
+        };
+        await farah.PostAsJsonAsync($"/api/findings/{typed}/decide", cleared);
+        Assert.True((await Approve(farah, id)).IsSuccessStatusCode);
+        await Deliver(box, Heat(35, 32.1)); // an ordinary one changes nothing
+        Assert.DoesNotContain("LATE_RECORD", RulesOf(await Get(farah, id)));
+        await Deliver(box, Heat(36, 48)); // the box had kept this one
+        Assert.Contains("LATE_RECORD", RulesOf(await Get(farah, id)));
+    }
+
+    [Fact]
     public async Task A_results_file_that_was_changed_in_the_database_is_noticed()
     {
         using var fresh = new ServerFixture();

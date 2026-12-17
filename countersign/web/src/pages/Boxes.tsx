@@ -92,6 +92,7 @@ function BoxCard({ box: b, admin }: { box: BenchBox; admin: boolean }) {
   }
   const practice = usePeople()?.practice
   const good = result?.problems.length === 0
+  const broken = new Set(result?.problems.map((p) => p.seq)) // once checked, a changed number stops looking like a real one
   return (
     <section className="card overflow-hidden">
       <div className="flex items-start justify-between gap-4 p-5">
@@ -120,7 +121,7 @@ function BoxCard({ box: b, admin }: { box: BenchBox; admin: boolean }) {
           <MachineTable machines={b.machines} />
           <div className="bg-glass px-5 py-4">
             <div className="mb-2 flex justify-between text-sm text-digit-dim">
-              <span>Newest test readings</span>
+              <span>Newest test readings. The numbers in between are the incubator's.</span>
               <span>
                 Key <span className="font-mono">{b.fingerprint}</span>
               </span>
@@ -135,7 +136,7 @@ function BoxCard({ box: b, admin }: { box: BenchBox; admin: boolean }) {
                   transition={{ delay: i * 0.03 }}
                   className="group grid grid-cols-[44px_100px_minmax(0,1fr)_auto] max-sm:grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-2 border-t border-glass-line py-1.5 text-sm"
                 >
-                  <span className="digits">#{e.seq}</span>
+                  <span className={broken.has(e.seq) ? 'font-mono text-[#ffb4a8]' : 'digits'}>#{e.seq}</span>
                   <span className="text-[13px] text-digit-dim">{when(e.at)}</span>
                   <span className="text-[#dbe5e0] max-sm:order-last max-sm:col-span-full sm:truncate">
                     {
@@ -154,7 +155,7 @@ function BoxCard({ box: b, admin }: { box: BenchBox; admin: boolean }) {
                       }[e.type]
                     }{' '}
                     {e.type !== 'label' && e.value !== undefined && e.value !== null && (
-                      <span className="digits">
+                      <span className={broken.has(e.seq) ? 'font-mono text-[#ffb4a8] line-through' : 'digits'}>
                         {num(e.value, places[e.unit ?? ''] ?? 0)} {e.type === 'photo' ? (e.value === 1 ? 'spot' : 'spots') : e.unit}
                       </span>
                     )}{' '}

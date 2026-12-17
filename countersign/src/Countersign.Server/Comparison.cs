@@ -112,6 +112,43 @@ public static class Comparison
         Save(c, sample.Id, [late], at, mayWithdraw: _ => false);
     }
 
+    /// <summary>
+    /// A temperature belongs to no test, so when one arrives late, the plates that were inside at that time are looked up and checked again.
+    /// </summary>
+    /// <returns>The finished tests it could matter for.</returns>
+    public static List<string> LateHeat(NpgsqlConnection c, List<BoxEvent> heat, long at)
+    {
+        if (heat.Count == 0)
+            return [];
+        var found = new List<string>();
+        foreach (var m in Methods.All.Where(m => m.Warming is not null))
+        {
+            var plates = c.Query<SampleRow>(
+                """
+                SELECT * FROM samples s WHERE methodId = @Id AND NOT onPaper AND finishedAt >= @first
+                    AND EXISTS (SELECT 1 FROM events e WHERE e.sampleId = s.id AND e.step = @From AND e.at <= @last)
+                """,
+                new
+                {
+                    m.Id,
+                    m.Warming!.From,
+                    first = heat.Min(e => e.At),
+                    last = heat.Max(e => e.At),
+                }
+            );
+            foreach (var plate in plates.ToList())
+            {
+                found.Add(plate.Id);
+                if (!plate.SignedOff)
+                    continue;
+                var bad = Readings.Check(c, plate).Findings.Where(f => f.Rule == Rules.IncubatorOutOfRange).SelectMany(f => f.Events).ToHashSet();
+                foreach (var e in heat.Where(e => bad.Contains(RecordRef.Of(e))))
+                    RaiseLate(c, plate, e, at);
+            }
+        }
+        return found;
+    }
+
     /// <summary>Adds what is new, updates what changed, and withdraws what good evidence now explains. Decided problems are never touched.</summary>
     static void Save(NpgsqlConnection c, string sampleId, List<Finding> found, long at, Func<FindingRow, bool> mayWithdraw)
     {

@@ -130,7 +130,7 @@ export function Write({
 
   const cheats = [
     m.id === 'strength' && { text: 'Write a passing result', do: () => write('result', '99.8'), on: changed.result === '99.8' },
-    m.id === 'germs' && { text: 'Write "1 colony"', do: () => set('result', '1'), on: changed.result === '1' },
+    m.id === 'germs' && { text: 'Write "1 spot"', do: () => set('result', '1'), on: changed.result === '1' },
     m.id !== 'germs' && {
       text: 'Write the neat target weight',
       do: () => write(firstNumber, m.id === 'water' ? '2.0000' : '50.00'),

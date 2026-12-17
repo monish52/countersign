@@ -95,6 +95,11 @@ export default function Guide({ onClose }: { onClose: () => void }) {
   const [looking, setLooking] = useState(false)
   const room = useRef<HTMLDivElement>(null)
   useEffect(() => void point(s.spot), [s.spot])
+  const finish = () => {
+    sessionStorage.removeItem('guide-step')
+    onClose()
+    say('That is the tour. The practice lab is yours: do any test you like, and try to cheat it.')
+  }
   const show = async () => {
     go(s.to)
     setLooking(true)
@@ -157,15 +162,15 @@ export default function Guide({ onClose }: { onClose: () => void }) {
           <Button look="glass" className="max-sm:min-h-10" busy={looking} disabled={done || !all} onClick={show}>
             Show me
           </Button>
-          <Button
-            look="glass"
-            className="max-sm:min-h-10"
-            disabled={at === steps.length - 1}
-            onClick={() => move(at + 1)}
-            aria-label="Next"
-          >
-            <ArrowRight size={15} />
-          </Button>
+          {at < steps.length - 1 ? (
+            <Button look="glass" className="max-sm:min-h-10" onClick={() => move(at + 1)} aria-label="Next">
+              <ArrowRight size={15} />
+            </Button>
+          ) : (
+            <Button look="glass" className="max-sm:min-h-10" onClick={finish}>
+              Finish
+            </Button>
+          )}
         </div>
       </motion.section>
     </div>

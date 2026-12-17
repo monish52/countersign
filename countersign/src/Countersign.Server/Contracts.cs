@@ -162,7 +162,7 @@ public static class Views
                     photo is null ? e.Value
                         : photo.PlateFound ? photo.Colonies
                         : null,
-                    photo is null ? e.Unit : "colonies",
+                    photo is null ? e.Unit : "spots",
                     e.PhotoSha,
                     e.Machine,
                     Json(photo?.Spots),

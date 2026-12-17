@@ -133,17 +133,12 @@ public static class Methods
         "result",
         null,
         10,
-        "colonies",
+        "spots",
         [
             new("scan", "Scan the plate label", EventTypes.Scan, null, "Proves this plate was collected."),
-            new("plate", "Photograph the plate", EventTypes.Photo, "colonies", "The box stamps the photo with its own clock.", 3),
+            new("plate", "Photograph the plate", EventTypes.Photo, "spots", "The box stamps the photo with its own clock.", 3),
         ],
-        [
-            Sample,
-            new("result", "Colonies counted", FieldKind.Count, "colonies", 0, "plate", 1),
-            new("result_time", "Time", FieldKind.Time, Step: "plate"),
-            .. Common,
-        ]
+        [Sample, new("result", "Spots counted", FieldKind.Count, "spots", 0, "plate", 1), new("result_time", "Time", FieldKind.Time, Step: "plate"), .. Common]
     );
 
     public static readonly TestMethod Water = new(

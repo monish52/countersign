@@ -57,6 +57,7 @@ export default function Shell() {
     practice = usePeople()?.practice
   const open = useGet<Overview>('/overview').data?.open ?? 0
   const [guide, setGuide] = useState(() => sessionStorage.getItem('guide') === 'on')
+  const [tour, setTour] = useState(0) // a fresh lab begins the tour again
   const showGuide = (on: boolean) => {
     setGuide(on)
     sessionStorage.setItem('guide', on ? 'on' : 'off')
@@ -118,7 +119,17 @@ export default function Shell() {
             <PlayCircle size={18} className="shrink-0" />
             <span>{guide ? 'Hide the guide' : 'Guided demo'}</span>
           </button>
-          <div className="min-h-[54px] max-lg:min-h-10">{me && <PersonMenu me={me} />}</div>
+          <div className="min-h-[54px] max-lg:min-h-10">
+            {me && (
+              <PersonMenu
+                me={me}
+                onFresh={() => {
+                  sessionStorage.removeItem('guide-step')
+                  setTour((n) => n + 1)
+                }}
+              />
+            )}
+          </div>
         </div>
       </aside>
       <div className="min-w-0">
@@ -129,7 +140,7 @@ export default function Shell() {
           </p>
         )}
       </div>
-      {guide && <Guide onClose={() => showGuide(false)} />}
+      {guide && <Guide key={tour} onClose={() => showGuide(false)} />}
       {down && (
         <p
           role="status"
@@ -153,7 +164,7 @@ export const Face = ({ name }: { name: string }) => (
 )
 
 /** In the practice lab one person plays every role, so switching is one click. */
-function PersonMenu({ me }: { me: Person }) {
+function PersonMenu({ me, onFresh }: { me: Person; onFresh: () => void }) {
   const [open, setOpen] = useState(false)
   const lab = usePeople(),
     people = lab?.practice ? lab.people : []
@@ -162,8 +173,10 @@ function PersonMenu({ me }: { me: Person }) {
   const say = useToast()
   const [resetting, setResetting] = useState(false)
   const [next, setNext] = useState('') // who is being signed in
+  const [sure, setSure] = useState(false) // clearing everybody's work takes a second press
   const close = () => {
     setOpen(false)
+    setSure(false)
     ref.current?.querySelector<HTMLElement>('[aria-expanded]')?.focus()
   }
   useEffect(() => {
@@ -194,9 +207,11 @@ function PersonMenu({ me }: { me: Person }) {
     }
   }
   const reset = async () => {
+    setSure(false)
     setResetting(true)
     try {
       await startAgain()
+      onFresh()
       go('/')
       say('The practice lab is back to the start.')
     } catch (e) {
@@ -234,12 +249,16 @@ function PersonMenu({ me }: { me: Person }) {
           {lab?.practice && <hr className="my-1.5 border-line" />}
           {lab?.practice && (
             <button
-              onClick={reset}
+              onClick={() => (sure ? reset() : setSure(true))}
               disabled={resetting}
               className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm hover:bg-bench"
             >
               <RotateCcw size={15} className={resetting ? 'animate-spin' : ''} />
-              {resetting ? 'Setting up again. On a free host this takes a few minutes.' : 'Start the practice lab again'}
+              {resetting
+                ? 'Setting up again. On a free host this takes a few minutes.'
+                : sure
+                  ? 'This clears what everybody did. Press again to go on.'
+                  : 'Start the practice lab again'}
             </button>
           )}
           <button
