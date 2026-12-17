@@ -248,10 +248,11 @@ public sealed class GlyphNet
         W2 = new float[Alphabet.Length * Hidden],
         B2 = new float[Alphabet.Length];
 
-    public static GlyphNet Load()
+    /// <param name="file">reader.bin for handwriting, display.bin for lit displays.</param>
+    public static GlyphNet Load(string file = "reader.bin")
     {
-        using var s = typeof(GlyphNet).Assembly.GetManifestResourceStream("reader.bin")
-            ?? throw new FileNotFoundException("reader.bin is missing. Run tools/Countersign.Train.");
+        using var s = typeof(GlyphNet).Assembly.GetManifestResourceStream(file)
+            ?? throw new FileNotFoundException($"{file} is missing. Run tools/Countersign.Train.");
         using var r = new BinaryReader(s);
         var net = new GlyphNet();
         foreach (var a in net.Parts)

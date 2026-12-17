@@ -26,7 +26,7 @@ public static class Store
     /// <summary>The camera signs the photo, not a number. The count is read from that photo, after the signature was checked.</summary>
     public static List<BoxEvent> Counted(NpgsqlConnection c, List<BoxEvent> events)
     {
-        foreach (var e in events.Where(e => e.PhotoSha is not null))
+        foreach (var e in events.Where(e => e.Type == EventTypes.Photo && e.PhotoSha is not null))
             e.Value = c.QueryFirstOrDefault<double?>("SELECT colonies FROM photos WHERE sha = @PhotoSha AND plateFound", new { e.PhotoSha });
         return events;
     }

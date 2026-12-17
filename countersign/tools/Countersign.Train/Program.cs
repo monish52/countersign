@@ -1,5 +1,6 @@
 // Trains the offline handwriting reader on letters drawn in several handwriting styles, then measures it
 // on whole sheets it has never seen. Run from the countersign folder: dotnet run -c Release --project tools/Countersign.Train
+// Add "display" at the end to train the reader of lit displays instead.
 using System.Numerics.Tensors;
 using Countersign.Core;
 using Countersign.Imaging;
@@ -8,12 +9,15 @@ using SkiaSharp;
 var rng = new Random(42);
 
 // The two hands used on the practice sheets, and a third the sheets never use, so the network learns letters and not one font.
-SKTypeface[] fonts = [.. Fonts.Hands, SKTypeface.FromFile("tools/Countersign.Train/Fonts/GochiHand.ttf")];
+var display = args.Contains("display");
+SKTypeface[] fonts = display ? [Fonts.Mono] : [.. Fonts.Hands, SKTypeface.FromFile("tools/Countersign.Train/Fonts/GochiHand.ttf")];
 var samples = new List<(float[] X, int Y)>();
 foreach (var font in fonts)
     for (var y = 0; y < GlyphNet.Alphabet.Length; y++)
     {
-        var digit = y < 13;
+        var digit = y < (display ? 14 : 13);
+        if (display && !"0123456789.-".Contains(GlyphNet.Alphabet[y]))
+            continue;
         for (var n = 0; n < (digit ? 420 : 160); n++)
             if (Draw(font, GlyphNet.Alphabet[y]) is { } x)
                 samples.Add((x, y));
@@ -70,10 +74,31 @@ for (var epoch = 0; epoch < Epochs; epoch++)
     }
     Console.WriteLine($"round {epoch + 1}: {100.0 * right / order.Length:F2}%");
 }
-using (var w = new BinaryWriter(File.Create("src/Countersign.Imaging/reader.bin")))
+using (var w = new BinaryWriter(File.Create($"src/Countersign.Imaging/{(display ? "display" : "reader")}.bin")))
     foreach (var a in net.Parts)
     foreach (var v in a)
         w.Write((Half)v);
+
+if (display)
+{
+    var eye = new DisplayReader(net);
+    int right = 0,
+        sureAndWrong = 0;
+    for (var seed = 0; seed < 500; seed++)
+    {
+        var number = (rng.NextDouble() * 1400 - (seed % 9 == 0 ? 60 : 0)).ToString("F" + seed % 3, System.Globalization.CultureInfo.InvariantCulture);
+        var r = eye.Read(DisplayCamera.Shoot(number, "uS/cm", "Meter", seed + 5000));
+        if (r.Text == number)
+            right++;
+        else if (r.Confidence >= 0.85)
+        {
+            sureAndWrong++;
+            Console.WriteLine($"  sure but wrong: {number} read as {r.Text} ({r.Confidence})");
+        }
+    }
+    Console.WriteLine($"Displays right: {right}/500. Wrong without warning: {sureAndWrong}.");
+    return;
+}
 
 // Whole sheets the network has not seen.
 string[] people = ["Meera N", "Joseph T", "Kavya R", "Arjun S", "Farah A"];
@@ -126,8 +151,9 @@ float[]? Draw(SKTypeface font, char ch)
     using var f = new SKFont(font, 34 + rng.Next(22)) { Embolden = rng.Next(5) == 0 };
     using var p = new SKPaint { Color = SKColors.White, IsAntialias = true };
     c.Translate(35, 72);
-    c.RotateDegrees((float)(rng.NextDouble() * 14 - 7));
-    c.Skew((float)(rng.NextDouble() * 0.24 - 0.12), 0);
+    var tilt = display ? 0.35 : 1;
+    c.RotateDegrees((float)((rng.NextDouble() * 14 - 7) * tilt));
+    c.Skew((float)((rng.NextDouble() * 0.24 - 0.12) * tilt), 0);
     c.Scale((float)(0.88 + rng.NextDouble() * 0.24), 1);
     c.DrawText(ch.ToString(), 0, 0, SKTextAlign.Left, f, p);
     using var img = surface.Snapshot();

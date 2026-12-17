@@ -11,6 +11,11 @@ public static class EventTypes
     public const string WeightUnsaved = "weight_unsaved"; // a weight settled, then was taken off without being saved
     public const string Photo = "photo"; // a timed photo was taken
     public const string Run = "run"; // a lab machine finished a run
+    public const string Value = "value"; // a number a machine sent by itself, such as the acidity
+    public const string File = "file"; // a results file a machine saved. The file is kept with the record
+    public const string Display = "display"; // a number read from a photo of a machine's display
+    public const string Temperature = "temperature"; // from an incubator. It belongs to no sample
+    public const string PlateLabel = "plate_label"; // a numbered label was printed for a new plate
     public const string Label = "label"; // a sticker was printed. Value is the record it shows, Unit is which print it was
 }
 
@@ -29,7 +34,8 @@ public sealed class BoxEvent
     public string? Step { get; set; }
     public double? Value { get; set; }
     public string? Unit { get; set; }
-    public string? PhotoSha { get; set; } // SHA-256 of the photo bytes, so the photo can't be swapped later
+    public string? PhotoSha { get; set; } // SHA-256 of the photo or file kept with the record, so it can't be swapped later
+    public string? Machine { get; set; } // which machine it came from. Records made before machines had names have none
     public string PrevHash { get; set; } = EventChain.Start;
     public string Hash { get; set; } = "";
     public string Signature { get; set; } = "";
@@ -40,11 +46,16 @@ public static class EventChain
     public const string Start = "start";
     public const char Separator = '|';
 
-    /// <summary>The exact text that is hashed and signed. Changing this format needs a new version prefix.</summary>
-    public static string Canonical(BoxEvent e) =>
+    /// <summary>
+    /// The exact text that is hashed and signed. Changing this format needs a new version prefix, so that old signatures still fit:
+    /// v2 is v1 with the machine's name at the end.
+    /// </summary>
+    public static string Canonical(BoxEvent e) => e.Machine is null ? Text("v1", e) : Text("v2", e) + Separator + e.Machine;
+
+    static string Text(string version, BoxEvent e) =>
         string.Join(
             Separator,
-            "v1",
+            version,
             e.BoxId,
             e.Seq.ToString(CultureInfo.InvariantCulture),
             e.Type,

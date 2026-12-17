@@ -12,10 +12,6 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Fonts\*.ttf" LogicalName="%(Filename)%(Extension)" />
-    <EmbeddedResource
-      Include="reader.bin"
-      LogicalName="reader.bin"
-      Condition="Exists('reader.bin')"
-    />
+    <EmbeddedResource Include="*.bin" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

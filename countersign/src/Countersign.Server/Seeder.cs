@@ -155,7 +155,7 @@ public sealed class Seeder(Db db, OfflineReader reader, IConfiguration config, I
             foreach (var (e, photo) in signed)
             {
                 if (photo is not null)
-                    Intake.SavePhoto(c, e.PhotoSha!, photo);
+                    Intake.SavePhoto(c, e.Type, e.PhotoSha!, photo);
                 Intake.Save(c, e, e.At + 400);
             }
             foreach (var (id, l) in logs)

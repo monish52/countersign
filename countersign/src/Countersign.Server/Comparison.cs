@@ -279,7 +279,7 @@ public static class Comparison
                         null,
                         e.PhotoSha is null
                             ? string.Create(CultureInfo.InvariantCulture, $"Record {e.Seq} now says {e.Value:0.####} {e.Unit}")
-                            : $"The photo in record {e.Seq}",
+                            : $"The {(e.Type == EventTypes.File || e.Type == EventTypes.Run ? "file" : "photo")} in record {e.Seq}",
                         [RecordRef.Of(e)]
                     )
                 );
@@ -297,7 +297,7 @@ public static class Comparison
         var all = c.Query<BoxEvent>("SELECT * FROM events WHERE boxId = @boxId ORDER BY seq", new { boxId }).ToList();
         var problems = EventChain.Verify(all, key);
         foreach (var e in all.Where(e => PhotoChanged(c, e)))
-            problems.Add(new(ChainProblemKind.Edited, e.Seq, e.SampleId, $"The photo in record {e.Seq}, or the count stored with it, was changed."));
+            problems.Add(new(ChainProblemKind.Edited, e.Seq, e.SampleId, $"The photo or file in record {e.Seq}, or the count stored with it, was changed."));
         if ((all.Count == 0 ? 0 : all[^1].Seq) < box.LastSeq)
             problems.Add(new(ChainProblemKind.Missing, box.LastSeq, null, $"The box reported {box.LastSeq} records, but the newest ones are gone."));
         return (all.Count, problems);
@@ -317,6 +317,8 @@ public static class Comparison
         );
         if (photo.Bytes is null || EventChain.Sha(photo.Bytes) != e.PhotoSha)
             return true;
+        if (e.Type != EventTypes.Photo)
+            return false;
         var again = ColonyCounter.Count(photo.Bytes);
         return again.PlateFound != photo.PlateFound || again.Colonies != photo.Colonies;
     }

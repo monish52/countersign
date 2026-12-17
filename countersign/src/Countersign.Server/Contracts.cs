@@ -87,6 +87,7 @@ public sealed record EventView(
     double? Value,
     string? Unit,
     string? PhotoSha,
+    string? Machine,
     JsonElement? Spots,
     string Hash,
     string PrevHash,
@@ -142,7 +143,7 @@ public static class Views
         [
             .. events.Select(e =>
             {
-                var photo = e.PhotoSha is null ? null : photos.GetValueOrDefault(e.PhotoSha);
+                var photo = e.PhotoSha is null || e.Type != EventTypes.Photo ? null : photos.GetValueOrDefault(e.PhotoSha);
                 return new EventView(
                     e.BoxId,
                     e.Seq,
@@ -155,6 +156,7 @@ public static class Views
                         : null,
                     photo is null ? e.Unit : "colonies",
                     e.PhotoSha,
+                    e.Machine,
                     Json(photo?.Spots),
                     e.Hash,
                     e.PrevHash,

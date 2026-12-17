@@ -166,7 +166,9 @@ public sealed class BoxState
         return true;
     }
 
-    public BoxEvent Record(string type, string? sampleId, string? step, double? value = null, string? unit = null, byte[]? photo = null)
+    /// <summary>Signs one reading and keeps it until the server has it.</summary>
+    /// <param name="photo">A photo or a results file, kept with the record.</param>
+    public BoxEvent Record(string type, string? sampleId, string? step, double? value = null, string? unit = null, byte[]? photo = null, string? machine = null)
     {
         lock (gate)
         {
@@ -176,7 +178,7 @@ public sealed class BoxState
             BoxEvent e;
             try
             {
-                e = chain.Record(type, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), sampleId, step, value, unit, sha);
+                e = chain.Record(type, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), sampleId, step, value, unit, sha, machine);
             }
             catch (ArgumentException x)
             {
@@ -191,11 +193,11 @@ public sealed class BoxState
     }
 
     /// <summary>Records a reading and, when the printer is on, prints its sticker.</summary>
-    public List<BoxEvent> RecordAndPrint(string type, string sampleId, string step, double value, string unit)
+    public List<BoxEvent> RecordAndPrint(string type, string sampleId, string step, double value, string unit, string? machine = null)
     {
         lock (gate)
         {
-            var reading = Record(type, sampleId, step, value, unit);
+            var reading = Record(type, sampleId, step, value, unit, machine: machine);
             printable[reading.Seq] = new(reading.Seq, sampleId, step, 0);
             foreach (var old in printable.Keys.Order().SkipLast(PrintableKept).ToList())
                 printable.Remove(old);

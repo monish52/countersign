@@ -6,7 +6,17 @@ namespace Countersign.Server;
 /// <summary>The database's history, oldest first. A step that has shipped is never edited: a change is a new step at the end.</summary>
 public static class Migrations
 {
-    public static readonly Action<NpgsqlConnection>[] All = [FirstTables, TestsWithoutPaper];
+    public static readonly Action<NpgsqlConnection>[] All = [FirstTables, TestsWithoutPaper, MachinesWithNames];
+
+    /// <summary>A record can say which machine it came from, and can keep a results file as well as a photo.</summary>
+    static void MachinesWithNames(NpgsqlConnection c) =>
+        c.Execute(
+            """
+            ALTER TABLE events ADD machine TEXT;
+            CREATE INDEX ix_events_machine ON events(machine, at) WHERE machine IS NOT NULL;
+            ALTER TABLE photos ADD kind TEXT NOT NULL DEFAULT 'photo';
+            """
+        );
 
     /// <summary>Tests already in the database were done on paper, and stay that way.</summary>
     static void TestsWithoutPaper(NpgsqlConnection c) =>

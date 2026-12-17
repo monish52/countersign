@@ -212,4 +212,135 @@ public sealed class BoxTests : IDisposable
         Shows(0);
         Assert.Equal(before + 1, box.LastSeq);
     }
+
+    // ---- The three ways into a machine
+
+    static PortMachine Port(BoxState box, Bench bench, Func<string, PortLine?> parse, string id = "PH-01") =>
+        new(id, "A machine", new PracticePort(), parse, box, bench, NullLogger.Instance);
+
+    FileMachine LeakTester(BoxState box) =>
+        new("LT-01", "Glove leak tester", Path.Combine(folder, "leak"), EventTypes.File, "report", Formats.Results, box, NullLogger.Instance);
+
+    static string Report(string sample, double loss, string time) =>
+        FormattableString.Invariant($"Test,Glove leak test\nSample,{sample}\nTime,{time}\nResult,{loss},Pa\n");
+
+    [Fact]
+    public async Task A_port_machine_signs_a_reading_by_itself_once_it_is_steady()
+    {
+        var box = await Started();
+        var bench = new Bench();
+        bench.Set("S-1", "acidity", EventTypes.Value);
+        var meter = Port(box, bench, Formats.Acidity);
+        Assert.Null(meter.Heard("PH-01,6.91,pH,25.1 C,MOVING"));
+        var e = meter.Heard("PH-01,6.82,pH,25.1 C,STEADY")!;
+        Assert.Equal(("S-1", "acidity", 6.82, "pH", "PH-01"), (e.SampleId, e.Step, e.Value, e.Unit, e.Machine));
+        await box.Send(default);
+        Assert.Equal((0, (string?)null), (box.Waiting, box.Problem)); // the server accepts a record with a machine's name in it
+    }
+
+    [Fact]
+    public async Task A_line_the_box_does_not_understand_is_shown_and_never_guessed_at()
+    {
+        var box = await Started();
+        var meter = Port(box, new Bench(), Formats.Acidity);
+        foreach (var odd in new[] { "", "ERROR 12", "PH-01,abc,pH,25.1 C,STEADY", "PH-01,1e999,pH,25.1 C,STEADY", "PH-01,6.82,mV,25.1 C,STEADY" })
+            Assert.Null(meter.Heard(odd));
+        Assert.Equal(0, box.Waiting);
+        Assert.Equal("PH-01,6.82,mV,25.1 C,STEADY", meter.View.LastText);
+    }
+
+    [Fact]
+    public async Task A_reading_nobody_was_waiting_for_is_kept_without_a_step()
+    {
+        var box = await Started();
+        var bench = new Bench();
+        bench.Set("S-1", "before", EventTypes.Weight); // the bench waits for a weight, and the pH meter speaks
+        var e = Port(box, bench, Formats.Acidity).Heard("PH-01,6.82,pH,25.1 C,STEADY")!;
+        Assert.Equal(("S-1", (string?)null), (e.SampleId, e.Step));
+    }
+
+    [Fact]
+    public async Task A_temperature_belongs_to_the_incubator_and_to_no_sample()
+    {
+        var box = await Started();
+        var bench = new Bench();
+        bench.Set("S-1", "plate", EventTypes.Photo);
+        var e = Port(box, bench, Formats.Incubator, "IN-01").Heard("IN-01,32.4,C")!;
+        Assert.Equal(((string?)null, 32.4), (e.SampleId, e.Value));
+    }
+
+    [Fact]
+    public async Task A_results_file_is_copied_before_the_next_one_replaces_it()
+    {
+        var box = await Started();
+        var tester = LeakTester(box);
+        Directory.CreateDirectory(tester.Folder);
+        var same = Path.Combine(tester.Folder, "report.csv"); // the machine uses one name for every test
+        File.WriteAllText(same, Report("S-1", 92.5, "10:02"));
+        Assert.Equal(92.5, Assert.Single(tester.Look()).Value);
+        File.WriteAllText(same, Report("S-1", 14.0, "10:09"));
+        Assert.Equal(14.0, Assert.Single(tester.Look()).Value);
+        Assert.Empty(tester.Look()); // looking again takes nothing twice
+        await box.Send(default);
+        Assert.Equal((0, (string?)null), (box.Waiting, box.Problem));
+        Assert.Equal(2, Scalar("SELECT COUNT(*) FROM photos WHERE kind = 'file'")); // both files are on the server, word for word
+    }
+
+    [Fact]
+    public async Task Half_a_file_is_left_until_it_is_whole()
+    {
+        var box = await Started();
+        var tester = LeakTester(box);
+        Directory.CreateDirectory(tester.Folder);
+        var path = Path.Combine(tester.Folder, "report.csv");
+        var whole = Report("S-1", 14.0, "10:02");
+        File.WriteAllText(path, whole[..30]);
+        Assert.Empty(tester.Look());
+        File.WriteAllText(path, whole);
+        Assert.Single(tester.Look());
+    }
+
+    [Fact]
+    public async Task Readings_taken_with_the_network_down_arrive_later_in_order()
+    {
+        var box = await Started();
+        var before = ServerHas();
+        cable.Cut = true;
+        var bench = new Bench();
+        bench.Set("S-1", "acidity", EventTypes.Value);
+        Port(box, bench, Formats.Acidity).Heard("PH-01,6.82,pH,25.1 C,STEADY");
+        var tester = LeakTester(box);
+        Directory.CreateDirectory(tester.Folder);
+        File.WriteAllText(Path.Combine(tester.Folder, "report.csv"), Report("S-2", 14.0, "10:02"));
+        tester.Look();
+        await Assert.ThrowsAnyAsync<HttpRequestException>(() => box.Send(default));
+        Assert.Equal(2, box.Waiting);
+        cable.Cut = false;
+        await box.Send(default);
+        Assert.Equal((0, before + 2), (box.Waiting, ServerHas()));
+    }
+
+    [Fact]
+    public void A_display_is_read_from_its_photo()
+    {
+        var eye = DisplayReader.Load();
+        foreach (var number in new[] { "1.28", "0.97", "1284", "-3.5", "76.04" })
+            Assert.Equal(number, eye.Read(DisplayCamera.Shoot(number, "uS/cm", "Meter", 7)).Text);
+        Assert.Null(eye.Read(PlateCamera.Shoot(5, "not a display", 1)).Value);
+    }
+
+    [Fact]
+    public void Old_records_without_a_machines_name_still_fit_their_signature()
+    {
+        using var key = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+        var log = new BoxLog("BOX-01", key);
+        var old = log.Record(EventTypes.Weight, 1, "S-1", "before", 2, "g");
+        var named = log.Record(EventTypes.Weight, 2, "S-1", "before", 2, "g", machine: "SC-01");
+        Assert.StartsWith("v1|", EventChain.Canonical(old));
+        Assert.True(EventChain.IsGenuine(old, key) && EventChain.IsGenuine(named, key));
+        named.Machine = "SC-02"; // saying it came from another machine breaks the signature
+        Assert.False(EventChain.IsGenuine(named, key));
+        named.Machine = null;
+        Assert.False(EventChain.IsGenuine(named, key));
+    }
 }

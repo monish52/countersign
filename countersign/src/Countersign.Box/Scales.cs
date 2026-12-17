@@ -4,15 +4,16 @@ using Countersign.Core;
 
 namespace Countersign.Box;
 
-/// <summary>A cable with a scale on the other end, sending lines of text.</summary>
-public interface IScaleLink
+/// <summary>A cable with a machine on the other end, sending lines of text.</summary>
+public interface IPortLink
 {
     bool IsReal { get; }
     IAsyncEnumerable<string> Lines(CancellationToken ct);
 }
 
-/// <summary>A real scale on a serial port. Written to the published format; not yet tried on a real scale.</summary>
-public sealed class SerialScale(string port) : IScaleLink
+/// <summary>A real machine on a serial port. Not yet tried on one.</summary>
+/// <param name="ask">What to send first, for a machine that speaks only when asked. The box never sends anything that could change the machine.</param>
+public sealed class SerialLink(string port, string? ask = null) : IPortLink
 {
     public bool IsReal => true;
 
@@ -20,7 +21,8 @@ public sealed class SerialScale(string port) : IScaleLink
     {
         using var serial = new SerialPort(port, 9600, Parity.None, 8, StopBits.One) { NewLine = "\r\n" };
         serial.Open();
-        serial.WriteLine("SIR"); // "send the weight again and again until told to stop"
+        if (ask is not null)
+            serial.WriteLine(ask);
         using var reader = new StreamReader(serial.BaseStream);
         while (!ct.IsCancellationRequested && await reader.ReadLineAsync(ct) is { } line)
             yield return line;
@@ -28,7 +30,7 @@ public sealed class SerialScale(string port) : IScaleLink
 }
 
 /// <summary>A made-up scale that sends the same text a real one would, including the wobble before it settles.</summary>
-public sealed class PracticeScale : IScaleLink
+public sealed class PracticeScale : IPortLink
 {
     readonly object gate = new();
     double target,
@@ -78,7 +80,7 @@ public sealed class PracticeScale : IScaleLink
 }
 
 /// <summary>Listens to the scale and notices when a weight settles and is taken off without being saved.</summary>
-public sealed class ScaleWatcher(IScaleLink link, BoxState box, ILogger<ScaleWatcher> log) : BackgroundService
+public sealed class ScaleWatcher(IPortLink link, BoxState box, ILogger<ScaleWatcher> log) : BackgroundService
 {
     // The scale's loop and the screen's requests both touch these, so every use is under the lock.
     readonly object gate = new();
@@ -87,8 +89,20 @@ public sealed class ScaleWatcher(IScaleLink link, BoxState box, ILogger<ScaleWat
     bool saved;
     ScaleLine now = new(false, 0, "mg");
     string lastLine = "";
+    long? heardAt;
+
+    public const string Machine = "SC-01";
 
     public bool IsReal => link.IsReal;
+
+    public MachineView View
+    {
+        get
+        {
+            lock (gate)
+                return new(Machine, "Scale", "port", heardAt, lastLine);
+        }
+    }
 
     public (ScaleLine Line, string Text) Reading
     {
@@ -122,7 +136,7 @@ public sealed class ScaleWatcher(IScaleLink link, BoxState box, ILogger<ScaleWat
                 throw new BoxRefused("Wait for the weight to settle.");
             if (saved)
                 throw new BoxRefused("This weight is already saved. Take it off before you weigh again.");
-            var records = box.RecordAndPrint(EventTypes.Weight, sampleId, step, now.Value, now.Unit);
+            var records = box.RecordAndPrint(EventTypes.Weight, sampleId, step, now.Value, now.Unit, Machine);
             (saved, unsaved) = (true, null); // only after it was recorded, so a failure still counts as unsaved
             return records;
         }
@@ -150,7 +164,7 @@ public sealed class ScaleWatcher(IScaleLink link, BoxState box, ILogger<ScaleWat
     {
         lock (gate)
         {
-            (lastLine, now) = (line, r);
+            (lastLine, now, heardAt) = (line, r, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             if (!r.Stable)
                 return;
             if (!IsEmpty(r) && !saved)
@@ -167,7 +181,7 @@ public sealed class ScaleWatcher(IScaleLink link, BoxState box, ILogger<ScaleWat
     {
         if (unsaved is not { } u || work.SampleId is null)
             return;
-        box.Record(EventTypes.WeightUnsaved, work.SampleId, work.Step, u.Value, u.Unit);
+        box.Record(EventTypes.WeightUnsaved, work.SampleId, work.Step, u.Value, u.Unit, machine: Machine);
         unsaved = null;
     }
 }

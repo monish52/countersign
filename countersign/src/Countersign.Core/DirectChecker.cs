@@ -56,6 +56,7 @@ public sealed class DirectChecker
             CheckTyped(step);
             CheckPhoto(step);
         }
+        CheckUnplaced();
         CheckResult(result);
         var missing = method.Steps.Where(s => s.EventType != EventTypes.Scan && !used.ContainsKey(s.Key) && TypedFor(s) is null).ToList();
         return new(result, used, missing, [.. found.OrderBy(f => f.Severity)]);
@@ -141,6 +142,30 @@ public sealed class DirectChecker
                 step,
                 $"{Show(e, step)} at {input.ToLocal(e.At):HH:mm}",
                 [e]
+            );
+        }
+    }
+
+    /// <summary>A machine spoke while this sample was on the bench, and the reading fits none of the test's steps.</summary>
+    void CheckUnplaced()
+    {
+        string[] notReadings = [EventTypes.Scan, EventTypes.Label, EventTypes.PlateLabel];
+        foreach (var e in input.Events.Where(e => !notReadings.Contains(e.Type) && !method.Steps.Any(s => s.Key == e.Step)))
+        {
+            var why = notUsed.GetValueOrDefault(RecordRef.Of(e));
+            found.Add(
+                new(
+                    Rules.UnreportedRepeat,
+                    why is null ? Severity.Critical : Severity.Minor,
+                    Needs.Device,
+                    "A reading came in that fits no step",
+                    why is null ? "Ask the analyst what was being tested." : $"{why.By} gave the reason \"{why.Reason}\".",
+                    null,
+                    null,
+                    null,
+                    $"{e.Value?.ToString("0.####", CultureInfo.InvariantCulture) ?? "A file"} {e.Unit} at {input.ToLocal(e.At):HH:mm}".Trim(),
+                    [RecordRef.Of(e)]
+                )
             );
         }
     }

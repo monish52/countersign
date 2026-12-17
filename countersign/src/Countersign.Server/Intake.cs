@@ -112,7 +112,7 @@ public sealed class Intake(Db db, Live live)
     static string? WhyNot(NpgsqlConnection c, BoxRow box, BoxEvent e, Dictionary<string, byte[]> photos) =>
         e.Seq != box.LastSeq + 1 ? $"Record {box.LastSeq + 1} is missing."
         : e.PrevHash != box.LastHash ? "The record doesn't follow the last one."
-        : e.PhotoSha is not null && !HasPhoto(c, e.PhotoSha, photos) ? "The photo is missing or was changed."
+        : e.PhotoSha is not null && !HasPhoto(c, e.Type, e.PhotoSha, photos) ? "The photo or file is missing or was changed."
         : null;
 
     /// <summary>A box keeps trying a refused record, so the same refusal is written down once and not once a second.</summary>
@@ -123,25 +123,27 @@ public sealed class Intake(Db db, Live live)
             Audit.Add(c, box.Name, "Record refused", box.Id, detail);
     }
 
-    static bool HasPhoto(NpgsqlConnection c, string sha, Dictionary<string, byte[]> sent)
+    static bool HasPhoto(NpgsqlConnection c, string type, string sha, Dictionary<string, byte[]> sent)
     {
         if (c.ExecuteScalar<int>("SELECT COUNT(*) FROM photos WHERE sha = @sha", new { sha }) > 0)
             return true;
         if (!sent.TryGetValue(sha, out var bytes) || EventChain.Sha(bytes) != sha)
             return false;
-        SavePhoto(c, sha, bytes);
+        SavePhoto(c, type, sha, bytes);
         return true;
     }
 
-    public static void SavePhoto(NpgsqlConnection c, string sha, byte[] bytes)
+    /// <summary>Keeps what came with a record: the photo of a plate, which is counted, or a display or a results file, which is only kept.</summary>
+    public static void SavePhoto(NpgsqlConnection c, string type, string sha, byte[] bytes)
     {
-        var count = ColonyCounter.Count(bytes);
+        var count = type == EventTypes.Photo ? ColonyCounter.Count(bytes) : new(false, 0, []);
         c.Execute(
-            "INSERT INTO photos (sha, bytes, plateFound, colonies, spots) VALUES (@sha, @bytes, @PlateFound, @Colonies, @spots) ON CONFLICT (sha) DO NOTHING",
+            "INSERT INTO photos (sha, bytes, kind, plateFound, colonies, spots) VALUES (@sha, @bytes, @type, @PlateFound, @Colonies, @spots) ON CONFLICT (sha) DO NOTHING",
             new
             {
                 sha,
                 bytes,
+                type,
                 count.PlateFound,
                 count.Colonies,
                 spots = JsonSerializer.Serialize(count.Where, JsonSerializerOptions.Web),
@@ -152,8 +154,8 @@ public sealed class Intake(Db db, Live live)
     public static void Save(NpgsqlConnection c, BoxEvent e, long receivedAt) =>
         c.Execute(
             """
-            INSERT INTO events (boxId, seq, type, at, sampleId, step, value, unit, photoSha, prevHash, hash, signature, receivedAt)
-            VALUES (@BoxId, @Seq, @Type, @At, @SampleId, @Step, @Value, @Unit, @PhotoSha, @PrevHash, @Hash, @Signature, @receivedAt)
+            INSERT INTO events (boxId, seq, type, at, sampleId, step, value, unit, photoSha, machine, prevHash, hash, signature, receivedAt)
+            VALUES (@BoxId, @Seq, @Type, @At, @SampleId, @Step, @Value, @Unit, @PhotoSha, @Machine, @PrevHash, @Hash, @Signature, @receivedAt)
             """,
             new
             {
@@ -166,6 +168,7 @@ public sealed class Intake(Db db, Live live)
                 e.Value,
                 e.Unit,
                 e.PhotoSha,
+                e.Machine,
                 e.PrevHash,
                 e.Hash,
                 e.Signature,

@@ -45,7 +45,9 @@ public static class SampleEndpoints
         api.MapPost("/samples/{id}/draw-sheet", (string id, DrawSheet r, Db db) => Draw(db, id, r));
         api.MapGet("/samples/{id}/blank-sheet", (string id, Db db) => Draw(db, id, new(null, 1, null, null)));
         api.MapGet("/sheets/{id:long}/image", (long id, Db db) => Show(db, "SELECT image AS bytes, mime FROM sheets WHERE id = @id", id));
-        api.MapGet("/photos/{sha}", (string sha, Db db) => Show(db, "SELECT bytes, 'image/jpeg' AS mime FROM photos WHERE sha = @id", sha));
+        api.MapGet("/photos/{sha}", (string sha, Db db) =>
+            Show(db, "SELECT bytes, CASE WHEN kind IN ('file', 'run') THEN 'text/plain' ELSE 'image/jpeg' END AS mime FROM photos WHERE sha = @id", sha)
+        );
         api.MapGet("/stickers/draw", DrawSticker);
     }
 
