@@ -35,7 +35,14 @@ services.AddHttpClient("box", h =>
 });
 services.AddHttpForwarder();
 services.AddSingleton(_ => new Db(database));
-services.AddSingleton<Auth>().AddSingleton<Live>().AddSingleton<Lab>().AddSingleton<Intake>().AddSingleton<Seeder>().AddSingleton<Report>();
+services
+    .AddSingleton<Auth>()
+    .AddSingleton<Live>()
+    .AddSingleton<Lab>()
+    .AddSingleton<Readings>()
+    .AddSingleton<Intake>()
+    .AddSingleton<Seeder>()
+    .AddSingleton<Report>();
 services.AddSingleton(_ => new OfflineReader(new HandwritingReader(GlyphNet.Load())));
 services.AddSingleton(p => new ReaderChoice(
     p.GetRequiredService<OfflineReader>(),

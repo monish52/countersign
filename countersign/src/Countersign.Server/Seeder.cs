@@ -108,7 +108,10 @@ public sealed class Seeder(Db db, OfflineReader reader, IConfiguration config, I
 
         db.Write(c =>
         {
-            foreach (var t in (string[])["audit", "findings", "stickers", "entries", "sheets", "photos", "events", "samples", "boxes", "sessions", "users"])
+            foreach (
+                var t in (string[])
+                    ["audit", "marks", "typed", "findings", "stickers", "entries", "sheets", "photos", "events", "samples", "boxes", "sessions", "users"]
+            )
                 c.Execute($"DELETE FROM {t}");
             foreach (var p in People)
             {
@@ -137,7 +140,7 @@ public sealed class Seeder(Db db, OfflineReader reader, IConfiguration config, I
 
             foreach (var p in plans)
                 c.Execute(
-                    "INSERT INTO samples (id, product, batch, methodId, analystId, status, createdAt) VALUES (@Id, @Product, @Batch, @method, @analyst, 'waiting', @Created)",
+                    "INSERT INTO samples (id, product, batch, methodId, analystId, status, createdAt, onPaper) VALUES (@Id, @Product, @Batch, @method, @analyst, 'waiting', @Created, TRUE)",
                     new
                     {
                         p.Id,

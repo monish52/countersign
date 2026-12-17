@@ -45,11 +45,23 @@ public sealed class ServerFixture : WebApplicationFactory<Lab>
         b.UseSetting("KeyFolder", Path.Combine(Folder, "box-keys"));
     }
 
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> tokens = new();
+
+    /// <summary>A client signed in as this person. One sign-in is shared, because the server allows only 20 a minute.</summary>
     public async Task<HttpClient> As(string user)
     {
         var http = CreateClient();
-        var r = await (await http.PostAsJsonAsync("/api/sign-in", new { userId = user, pin = Seeder.PracticePin })).Content.ReadFromJsonAsync<JsonElement>();
-        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", r.GetProperty("token").GetString());
+        if (tokens.TryGetValue(user, out var token))
+        {
+            http.DefaultRequestHeaders.Authorization = new("Bearer", token);
+            if ((await http.GetAsync("/api/me")).IsSuccessStatusCode) // a test that set the lab up again also ended every session
+                return http;
+        }
+        var answer = await (
+            await http.PostAsJsonAsync("/api/sign-in", new { userId = user, pin = Seeder.PracticePin })
+        ).Content.ReadFromJsonAsync<JsonElement>();
+        tokens[user] = token = answer.GetProperty("token").GetString()!;
+        http.DefaultRequestHeaders.Authorization = new("Bearer", token);
         return http;
     }
 
@@ -70,7 +82,7 @@ public class ServerTests(ServerFixture server) : IClassFixture<ServerFixture>
 
     static string Clock(int minutesAgo = 0) => DateTime.Now.AddMinutes(-minutesAgo).ToString("HH:mm");
 
-    internal static async Task<string> NewWaterSample(HttpClient http, string? batch = null) =>
+    internal static async Task<string> NewWaterSample(HttpClient http, string? batch = null, bool paper = true) =>
         (
             await (
                 await http.PostAsJsonAsync(
@@ -80,6 +92,7 @@ public class ServerTests(ServerFixture server) : IClassFixture<ServerFixture>
                         product = "Test tablets",
                         batch = batch ?? Guid.NewGuid().ToString("N")[..8],
                         methodId = "water",
+                        onPaper = paper,
                     }
                 )
             ).Content.ReadFromJsonAsync<JsonElement>()

@@ -25,9 +25,22 @@ public static class SampleEndpoints
         api.MapPost("/samples/{id}/decide", (string id, Decision r, ClaimsPrincipal me, Lab lab, Auth auth) =>
             {
                 auth.MustFit(me.Me(), r.Pin);
-                return lab.DecideSample(id, r.Yes, r.Note, r.SheetId, me.Me());
+                return lab.DecideSample(id, r.Yes, r.Note, r.SheetId, r.Seen, me.Me());
             })
             .RequireAuthorization(Policies.Decide);
+
+        api.MapPut(
+            "/samples/{id}/readings/{boxId}/{seq:long}/not-used",
+            (string id, string boxId, long seq, NotUsedBecause r, ClaimsPrincipal me, Readings readings) => readings.DoNotUse(id, boxId, seq, r.Reason, me.Me())
+        );
+        api.MapDelete("/samples/{id}/readings/{boxId}/{seq:long}/not-used", (string id, string boxId, long seq, ClaimsPrincipal me, Readings readings) =>
+            readings.UseAgain(id, boxId, seq, me.Me())
+        );
+        api.MapPut("/samples/{id}/typed/{step}", (string id, string step, Number r, ClaimsPrincipal me, Readings readings) =>
+            readings.TypeIn(id, step, r.Value, me.Me())
+        );
+        api.MapPost("/samples/{id}/finish", (string id, Pin r, ClaimsPrincipal me, Readings readings) => readings.Finish(id, r.Code, me.Me()));
+        api.MapPut("/samples/{id}/paper", (string id, SwitchBox r, ClaimsPrincipal me, Readings readings) => readings.KeepOnPaper(id, r.On, me.Me()));
 
         api.MapPost("/samples/{id}/draw-sheet", (string id, DrawSheet r, Db db) => Draw(db, id, r));
         api.MapGet("/samples/{id}/blank-sheet", (string id, Db db) => Draw(db, id, new(null, 1, null, null)));
@@ -63,6 +76,7 @@ public static class SampleEndpoints
             sample,
             analyst = Store.NameOf(c, sample.AnalystId),
             method = Views.Method(Methods.Get(sample.MethodId)),
+            direct = sample.OnPaper ? null : Views.Direct(c, sample),
             sheet,
             earlierSheets = c.Query<SheetRow>(
                     "SELECT id, uploadedBy, uploadedAt FROM sheets WHERE sampleId = @id AND id <> @latest ORDER BY id DESC",

@@ -12,14 +12,22 @@ public sealed record SignIn(string? UserId, string? Pin);
 
 public sealed record Enrol(string? BoxId, string? Code, string? PublicKey);
 
-public sealed record NewSample(string? Product, string? Batch, string? MethodId);
+/// <param name="OnPaper">For a lab that still writes by hand.</param>
+public sealed record NewSample(string? Product, string? Batch, string? MethodId, bool OnPaper = false);
+
+public sealed record NotUsedBecause(string? Reason);
+
+public sealed record Number(double? Value);
+
+public sealed record Pin(string? Code);
 
 public sealed record DrawSheet(Dictionary<string, string?>? Values, int Seed, string? Smudge, Dictionary<string, StickerFace>? Stickers);
 
 public sealed record EntryFix(string? Value);
 
 /// <param name="SheetId">For a whole sample: the sheet on screen when the person signed.</param>
-public sealed record Decision(bool Yes, string? Note, string? Pin, long? SheetId);
+/// <param name="Seen">For a test without paper: how many readings were on screen.</param>
+public sealed record Decision(bool Yes, string? Note, string? Pin, long? SheetId, int? Seen = null);
 
 public sealed record NewBox(string? Name, string? Place);
 
@@ -154,6 +162,22 @@ public static class Views
                 );
             }),
         ];
+    }
+
+    /// <summary>How each reading of a test without paper stands right now, and what the test comes to so far.</summary>
+    public static object Direct(NpgsqlConnection c, SampleRow sample)
+    {
+        var check = Readings.Check(c, sample);
+        var used = check.Used.Values.Select(RecordRef.Of).ToHashSet();
+        return new
+        {
+            check.Result,
+            passes = check.Result is { } r && Methods.Get(sample.MethodId).InLimit(r),
+            used = used.Select(x => x.ToString()).ToList(),
+            missing = check.Missing.Select(m => m.Key).ToList(),
+            notUsed = c.Query<MarkRow>("SELECT * FROM marks WHERE sampleId = @Id ORDER BY setAt", sample).ToList(),
+            typed = c.Query<TypedRow>("SELECT * FROM typed WHERE sampleId = @Id ORDER BY id", sample).ToList(),
+        };
     }
 
     public static EntryView Entry(EntryRow e) => new(e.Key, e.ReadValue, e.Value, e.Confidence, e.ConfirmedBy, Json(e.Box), e.NeedsPerson);

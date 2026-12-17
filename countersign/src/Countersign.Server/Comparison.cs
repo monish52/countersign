@@ -17,6 +17,11 @@ public static class Comparison
         var sample = Store.Sample(c, sampleId);
         if (sample.SignedOff)
             return;
+        if (!sample.OnPaper)
+        {
+            RunDirect(c, sample, at);
+            return;
+        }
         var method = Methods.Get(sample.MethodId);
         var events = Store.EventsOf(c, sampleId);
         var sheet = Store.LatestSheet(c, sampleId);
@@ -32,7 +37,7 @@ public static class Comparison
         if (compare)
         {
             var written = entries.Select(e => new SheetEntry(e.Key, e.Value)).ToList();
-            found.AddRange(Checker.Check(new(sample.Id, method, written, WithCounts(c, events), Clock.Local, EarlierResults(c, sample, method), stickers)));
+            found.AddRange(Checker.Check(new(sample.Id, method, written, Store.Counted(c, events), Clock.Local, EarlierResults(c, sample, method), stickers)));
         }
         found.AddRange(ReplacedSheets(c, sampleId));
         if (sheet is not null)
@@ -49,6 +54,34 @@ public static class Comparison
             : waiting ? "confirm"
             : "ready";
         c.Execute("UPDATE samples SET status = @status WHERE id = @sampleId", new { status, sampleId });
+    }
+
+    /// <summary>
+    /// A test with no sheet. Nothing is raised while the analyst is still working, because a repeat may still get its reason.
+    /// Once the test is signed, everything left unexplained goes to the quality officer.
+    /// </summary>
+    static void RunDirect(NpgsqlConnection c, SampleRow sample, long at)
+    {
+        var events = Store.EventsOf(c, sample.Id);
+        var found = ChangedRecords(c, events);
+        var compare = found.Count == 0 && sample.FinishedAt is not null;
+        var check = Readings.Check(c, sample);
+        if (compare)
+            found.AddRange(check.Findings);
+        if (sample.FinishedAt is not null)
+            found.AddRange(AbandonedTests(c, sample));
+        var seen = events.Select(RecordRef.Of).Select(r => r.ToString()).ToHashSet();
+        Save(c, sample.Id, found, at, mayWithdraw: f => compare && f.Seqs.Split(',', StringSplitOptions.RemoveEmptyEntries).All(seen.Contains));
+
+        // A signed test that lost its readings can't be ready, however it got there.
+        var open = c.ExecuteScalar<int>("SELECT COUNT(*) FROM findings WHERE sampleId = @Id AND status = 'open'", sample);
+        var started = events.Count > 0 || c.ExecuteScalar<int>("SELECT COUNT(*) FROM typed WHERE sampleId = @Id", sample) > 0;
+        var status =
+            open > 0 ? "review"
+            : sample.FinishedAt is not null && check.Missing.Count == 0 ? "ready"
+            : started ? "testing"
+            : "waiting";
+        c.Execute("UPDATE samples SET status = @status WHERE id = @Id", new { status, sample.Id });
     }
 
     /// <summary>
@@ -170,11 +203,11 @@ public static class Comparison
                 Severity.Major,
                 Needs.Device,
                 "This batch was also tested under another code",
-                $"The bench recorded work for {other}, and nobody handed in a sheet for it.",
+                $"The bench recorded work for {other}, and nobody finished it.",
                 null,
                 null,
                 null,
-                $"{other} has readings and no sheet",
+                $"{other} has readings and was never finished",
                 []
             ));
 
@@ -286,14 +319,6 @@ public static class Comparison
             return true;
         var again = ColonyCounter.Count(photo.Bytes);
         return again.PlateFound != photo.PlateFound || again.Colonies != photo.Colonies;
-    }
-
-    /// <summary>The camera signs the photo, not a number. The count is read from that photo here, after the signature was checked.</summary>
-    static List<BoxEvent> WithCounts(NpgsqlConnection c, List<BoxEvent> events)
-    {
-        foreach (var e in events.Where(e => e.PhotoSha is not null))
-            e.Value = c.QueryFirstOrDefault<double?>("SELECT colonies FROM photos WHERE sha = @PhotoSha AND plateFound", new { e.PhotoSha });
-        return events;
     }
 
     /// <summary>The last four results of the same test, newest sheet of each sample only. Used to spot results that never move.</summary>

@@ -6,7 +6,25 @@ namespace Countersign.Server;
 /// <summary>The database's history, oldest first. A step that has shipped is never edited: a change is a new step at the end.</summary>
 public static class Migrations
 {
-    public static readonly Action<NpgsqlConnection>[] All = [FirstTables];
+    public static readonly Action<NpgsqlConnection>[] All = [FirstTables, TestsWithoutPaper];
+
+    /// <summary>Tests already in the database were done on paper, and stay that way.</summary>
+    static void TestsWithoutPaper(NpgsqlConnection c) =>
+        c.Execute(
+            """
+            ALTER TABLE samples
+                ADD onPaper BOOLEAN NOT NULL DEFAULT TRUE, ADD finishedBy TEXT, ADD finishedAt BIGINT, ADD result DOUBLE PRECISION;
+            ALTER TABLE samples ALTER onPaper SET DEFAULT FALSE;
+            CREATE TABLE marks (
+                boxId TEXT NOT NULL, seq BIGINT NOT NULL, sampleId TEXT NOT NULL REFERENCES samples(id), reason TEXT NOT NULL,
+                setBy TEXT NOT NULL, setAt BIGINT NOT NULL, PRIMARY KEY (boxId, seq));
+            CREATE INDEX ix_marks_sample ON marks(sampleId);
+            CREATE TABLE typed (
+                id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, sampleId TEXT NOT NULL REFERENCES samples(id), step TEXT NOT NULL,
+                value DOUBLE PRECISION NOT NULL, typedBy TEXT NOT NULL, typedAt BIGINT NOT NULL);
+            CREATE INDEX ix_typed_sample ON typed(sampleId);
+            """
+        );
 
     static void FirstTables(NpgsqlConnection c) =>
         c.Execute(

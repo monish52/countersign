@@ -35,7 +35,8 @@ public static class Rules
         ValueDiffers = "VALUE_DIFFERS",
         TimeDiffers = "TIME_DIFFERS",
         UnreportedRepeat = "UNREPORTED_REPEAT",
-        UnsavedWeighing = "UNSAVED_WEIGHING";
+        UnsavedWeighing = "UNSAVED_WEIGHING",
+        TypedByHand = "TYPED_BY_HAND";
 
     // Stickers
     public const string StickerUnknown = "STICKER_UNKNOWN",

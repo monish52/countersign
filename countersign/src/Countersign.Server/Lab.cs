@@ -29,7 +29,7 @@ public sealed class Lab(Db db, ReaderChoice readers, Live live, IConfiguration c
             var next = c.ExecuteScalar<long?>("SELECT MAX(CAST(SUBSTR(id, 3) AS INTEGER)) FROM samples") ?? 0;
             var id = $"S-{next + 1}";
             c.Execute(
-                "INSERT INTO samples (id, product, batch, methodId, analystId, status, createdAt) VALUES (@id, @product, @batch, @method, @analyst, 'waiting', @now)",
+                "INSERT INTO samples (id, product, batch, methodId, analystId, status, createdAt, onPaper) VALUES (@id, @product, @batch, @method, @analyst, 'waiting', @now, @OnPaper)",
                 new
                 {
                     id,
@@ -38,6 +38,7 @@ public sealed class Lab(Db db, ReaderChoice readers, Live live, IConfiguration c
                     method = method.Id,
                     analyst = by.Id,
                     now = Clock.Now(),
+                    r.OnPaper,
                 }
             );
             Audit.Add(c, by.Name, "Sample added", id, $"{product}, batch {batch}, {method.Name.ToLowerInvariant()}.");
@@ -59,6 +60,8 @@ public sealed class Lab(Db db, ReaderChoice readers, Live live, IConfiguration c
             MustHaveRoom(c);
         }
         MustBeOpen(sample);
+        if (!sample.OnPaper)
+            throw new RuleBroken("This test is kept without paper. Switch it to paper first.");
         await reading.WaitAsync(ct);
         SheetRead read;
         try
@@ -226,7 +229,7 @@ public sealed class Lab(Db db, ReaderChoice readers, Live live, IConfiguration c
     }
 
     /// <param name="sheetId">The sheet the person was looking at. If a newer one has come in, nothing is signed.</param>
-    public async Task DecideSample(string id, bool approve, string? note, long? sheetId, Person by)
+    public async Task DecideSample(string id, bool approve, string? note, long? sheetId, int? seen, Person by)
     {
         db.Write(c =>
         {
@@ -238,8 +241,10 @@ public sealed class Lab(Db db, ReaderChoice readers, Live live, IConfiguration c
             Comparison.Run(c, id, Clock.Now()); // checked again now, in case records were removed since it became ready
             s = Store.Sample(c, id);
             if (s.Status != "ready")
-                throw new RuleBroken(s.Status == "review" ? "Decide every open problem first." : "The sheet has not been checked yet.");
-            if (Store.LatestSheet(c, id)?.Id != sheetId)
+                throw new RuleBroken(s.Status == "review" ? "Decide every open problem first." : "This test isn't finished yet.");
+            if (!s.OnPaper && seen != Store.EventsOf(c, id).Count)
+                throw new Stale("A new reading came in while you were looking. Look at it, then sign.");
+            if (s.OnPaper && Store.LatestSheet(c, id)?.Id != sheetId)
                 throw new Stale("A newer sheet was handed in while you were reading. Look at it, then sign.");
             if (approve)
                 foreach (var boxId in Store.EventsOf(c, id).Select(e => e.BoxId).Distinct().ToList())
