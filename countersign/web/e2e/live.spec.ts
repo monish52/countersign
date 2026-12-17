@@ -23,7 +23,8 @@ for (const path of ['/', '/samples', '/boxes'])
     const place = await page.evaluate(() => scrollY)
     // Each element is given a mark. One that is made again loses it.
     const marked = await page.evaluate(() => {
-      const all = document.querySelectorAll('aside *, main, main *')
+      // This list holds the newest lines, so the oldest leaves when a new one comes. That is news, and not drawing again.
+      const all = [...document.querySelectorAll('aside *, main, main *')].filter((el) => !el.closest('[data-rolls]'))
       all.forEach((el) => el.setAttribute('data-first', 'yes'))
       return all.length
     })

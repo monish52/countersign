@@ -188,7 +188,7 @@ export default function Overview() {
           </section>
           <section className="card p-6">
             <h2 className="text-lg font-semibold">What happened last</h2>
-            <ul className="mt-3 space-y-2.5">
+            <ul data-rolls className="mt-3 space-y-2.5">
               {d.activity.slice(0, 6).map((a) => (
                 <li key={a.seq} className="flex justify-between gap-3 text-sm">
                   <span>
