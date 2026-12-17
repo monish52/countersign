@@ -70,20 +70,24 @@ if (addressHeader is not null)
     app.UseForwardedHeaders();
 
 // Expected problems become a plain message. Anything else is logged in full, and the caller learns nothing about the inside.
-app.UseExceptionHandler(o =>
-    o.Run(async http =>
+app.UseExceptionHandler(
+    new ExceptionHandlerOptions
     {
-        var e = http.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>()?.Error;
-        (http.Response.StatusCode, var message) = e switch
+        SuppressDiagnosticsCallback = x => x.Exception is Expected or InvalidDataException or BadHttpRequestException,
+        ExceptionHandler = async http =>
         {
-            Expected x => (x.Status, x.Message),
-            InvalidDataException x => (400, x.Message),
-            BadHttpRequestException x => (x.StatusCode, "That request isn't in the right form."),
-            PostgresException { SqlState: PostgresErrorCodes.LockNotAvailable } => (503, "The server is busy. Try again in a moment."),
-            _ => (500, "Something went wrong on the server. Try again."),
-        };
-        await http.Response.WriteAsJsonAsync(new { message });
-    })
+            var e = http.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>()?.Error;
+            (http.Response.StatusCode, var message) = e switch
+            {
+                Expected x => (x.Status, x.Message),
+                InvalidDataException x => (400, x.Message),
+                BadHttpRequestException x => (x.StatusCode, "That request isn't in the right form."),
+                PostgresException { SqlState: PostgresErrorCodes.LockNotAvailable } => (503, "The server is busy. Try again in a moment."),
+                _ => (500, "Something went wrong on the server. Try again."),
+            };
+            await http.Response.WriteAsJsonAsync(new { message });
+        },
+    }
 );
 app.Use(
     (http, next) =>

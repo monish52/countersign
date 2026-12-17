@@ -43,7 +43,6 @@ public sealed class SampleRow
     public bool OnPaper { get; set; }
     public string? FinishedBy { get; set; }
     public long? FinishedAt { get; set; }
-    public double? Result { get; set; }
     public bool SignedOff => Status is "approved" or "rejected";
 }
 

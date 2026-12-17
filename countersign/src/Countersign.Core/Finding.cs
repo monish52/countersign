@@ -36,7 +36,8 @@ public static class Rules
         TimeDiffers = "TIME_DIFFERS",
         UnreportedRepeat = "UNREPORTED_REPEAT",
         UnsavedWeighing = "UNSAVED_WEIGHING",
-        TypedByHand = "TYPED_BY_HAND";
+        TypedByHand = "TYPED_BY_HAND",
+        NoResult = "NO_RESULT";
 
     // Seen by following a plate from its label to its count
     public const string WrongOrder = "WRONG_ORDER",

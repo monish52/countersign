@@ -17,15 +17,23 @@ export function BoxStrip({
     return (
       <div className="glass px-5 py-3.5 text-[15px] text-[#ffb4a8]">The bench box isn't answering. This strip lights up when it does.</div>
     )
+  // A box that can't do its work must never look healthy.
+  const wrong = [live.problem, ...live.machines.filter((m) => m.problem).map((m) => `${m.name}: ${m.problem}`)].filter(Boolean)
   return (
     <div className="glass flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3">
       <span className="flex items-center gap-2.5">
         <span
-          className={`size-2.5 rounded-full ${live.online && live.connected ? 'bg-digit' : 'bg-[#ffb38a]'} [animation:pulse-dot_2s_infinite]`}
+          className={`size-2.5 rounded-full ${live.online && live.connected && !live.problem ? 'bg-digit' : 'bg-[#ffb38a]'} [animation:pulse-dot_2s_infinite]`}
         />
         <b className="font-medium text-white">{live.boxId}</b>
         <span className="text-digit-dim">
-          {live.online ? (live.connected ? 'sending live' : 'looking for the server') : 'no network, still recording'}
+          {!live.online
+            ? 'no network, still recording'
+            : live.problem
+              ? 'not being accepted'
+              : live.connected
+                ? 'sending live'
+                : 'looking for the server'}
         </span>
       </span>
       <span className="text-sm text-digit-dim">
@@ -74,6 +82,13 @@ export function BoxStrip({
           </>
         )}
       </Button>
+      {wrong.length > 0 && (
+        <ul role="alert" className="w-full space-y-1 border-t border-glass-line pt-2 text-sm text-[#ffb4a8]">
+          {wrong.map((w) => (
+            <li key={w}>{w}</li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

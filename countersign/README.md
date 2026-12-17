@@ -1,121 +1,126 @@
 # Countersign
 
-**The paper has to agree with the machine.** Countersign compares handwritten lab sheets with signed records from the bench, and shows a quality officer every place they disagree.
+Countersign reads lab machines directly and keeps every reading, including the ones nobody used.
+
+Labs test every batch of medicine, and people still copy the results by hand. Our box plugs into the machines and records each reading as it happens. A quality officer sees them all and decides.
+
+## One plate's story
+
+A medicine factory has to check the air in its clean rooms for germs. It uses a plate, a small dish that germs can grow on. Air is drawn over the plate, the plate is kept warm for days, and then somebody counts the spots that grew.
+
+1. The box prints a numbered label. From now on, this plate is expected back.
+2. Meera, the analyst, scans the plate and the code on the room's door. A machine called an air sampler draws 1,000 litres of air over the plate and reports the amount itself.
+3. She scans the plate into the incubator, a cabinet that keeps it warm. It has to stay for at least 48 hours, between 30 and 35 °C. The incubator reports its own temperature.
+4. Three days later she photographs the plate. The software counts the spots and works out how many there are in 1,000 litres of air. The limit is 10.
+5. Meera signs. Farah, the quality officer, sees every step, and approves or rejects the test.
+
+The practice lab also has a plate that skipped most of this. It has a label and a count of 2, which would pass. But nobody scanned it in the room, nobody scanned it into the incubator, and there is no photo. The count and the litres of air were typed by hand. Farah sees this:
+
+> **This plate was never collected.** Nobody scanned it in the room. Ask who had it, and where the count came from.
+
+US inspectors described a case like this at a real factory in [a public letter in August 2026](https://www.fda.gov/inspections-compliance-enforcement-and-criminal-investigations/warning-letters/reliance-life-sciences-private-limited-730801-08182026). That is why the first version is for the germ lab. Everyone and everything in the practice lab is made up.
 
 ## Run it
 
-**With Docker only:** run `docker compose up --build` in the folder above this one.
+With Docker only, run `docker compose up --build` in the folder above this one.
 
-**To work on the code**, you need Windows, Docker (for the Postgres database), the .NET 10 SDK and Node.js.
+To work on the code you need Windows, the .NET 10 SDK, Node.js, and Docker for the Postgres database.
 
 ```powershell
 ./run.ps1
 ```
 
-It opens `http://localhost:5200`. Every practice PIN is 1234. To start the practice lab again, click your name at the bottom left.
+It opens `http://localhost:5200`. Every practice PIN is 1234. **Guided demo**, at the bottom left, is a tour of about four minutes. To start again, click your name at the bottom left and choose **Start the practice lab again**.
 
-## What is real and what is made up
+## How a reading travels
+
+```mermaid
+flowchart TD
+    port["Port module<br/>scale, pH meter, air sampler, incubator"] --> box
+    file["File module<br/>glove leak tester, HPLC"] --> box
+    camera["Camera module<br/>germ plate, meter with no port"] --> box
+    box["Box on the bench<br/>signs it, numbers it, saves it to disk"] -->|"sent when the network is up"| server
+    server["Server<br/>checks the signature and the number"] --> store[("Postgres")]
+    store --> rules["Plain rules<br/>what is missing, left out or typed?"]
+    analyst["Analyst<br/>gives reasons, then signs"] --> rules
+    rules --> officer["Quality officer<br/>sees every reading, decides, signs"]
+    paper["Optional: a handwritten sheet"] -.-> rules
+```
+
+The box saves a reading before it says it worked, so a power cut can't lose it. The server accepts only the next number from each box. A repeat is ignored and a gap is refused, so a missing reading shows.
+
+Every reading shows how it got here: **From the machine**, **Read from a photo** or **Typed by hand**. It also shows what happened to it:
+
+| Label | Meaning |
+|---|---|
+| Used | Counts towards the result |
+| Not used | The analyst set it aside and gave a reason. It is still shown |
+| No reason given | It was left out and nobody said why. The quality officer is always warned |
+
+A reason never changes the reading, and never hides one that would have failed the test.
+
+## The machines in the list
+
+| Machine | Module | What it gives |
+|---|---|---|
+| Scale | Port | Weight |
+| pH meter | Port | Acidity |
+| Air sampler | Port | Litres of air drawn |
+| Incubator | Port | Temperature |
+| Glove leak tester | File | Pressure lost by a glove. Some filling cabinets have built-in gloves, and a hole lets germs in |
+| HPLC | File | How much medicine is in a tablet |
+| Plate camera | Camera | Spots on a germ plate |
+| Conductivity meter | Camera | Water purity, read from its display |
+
+All eight are simulated, and no real machine has been connected yet. [ENGINEERING.md](ENGINEERING.md#how-a-new-machine-is-added) shows what it takes to add one.
+
+## What is real and what is simulated
 
 | Part | Status |
 |---|---|
-| Signing, numbering and linking every bench record | **Real.** Each box has its own ECDSA key |
-| Saving records while the network is down and sending them later | **Real** |
-| Reading a scale's text output | **Real code** for the published MT-SICS format. Not yet tried on a real scale |
-| Reading handwriting on a flat scan of our form | **Real.** A small network, trained by us, that runs offline |
-| Reading photos of real handwriting | **Built, not tested.** It uses Claude and needs an API key |
-| Stickers: printing records, square codes, finding a missing, made-up or misplaced one | **Real.** Tested on drawn sheets, not on a real label printer or a photographed sheet |
-| Checking for a signature across a sticker | **Real**, on flat scans of our form only |
-| Counting colonies on a plate photo | **Real image processing**, tested only on drawn plates |
-| Comparing, deciding, signing, audit trail, report | **Real** |
-| The scale, scanner, camera, label printer and lab machine | **Made up.** This is the missing hardware |
-| The box's security chip | **Made up.** The key sits in a file |
-| People, batches, readings | **Made up** |
+| Signing, numbering and linking every record | Real. Each box has its own key |
+| Saving readings while the network is down, and sending them later | Real |
+| Port module | Real code that reads a machine's text. The scale uses its maker's published format, MT-SICS. The other three use simple formats we made up |
+| File module | Real. It watches a folder and copies each file as it appears. The practice machines write the files, in our own layout |
+| Camera module | Counting spots and reading a display are real, and tested only on drawn pictures. **Taking the picture from a real camera isn't written.** In the demo, the web page sends it |
+| Scanner and label printer | Simulated. The record of each scan and label is real |
+| Rules, reasons, sign-off, audit trail and site report | Real |
+| The box | It runs as a program on the same computer. Its key sits in a file, where a product would use a security chip |
+| People, batches and readings | Made up |
 
-## How it fits together
+### Where AI is used
 
-```
-scale, scanner, camera                     handwritten sheet
-        |                                         |
-   Bench box  (signs, numbers, saves)        Sheet reader  (offline, or Claude)
-        |                                         |
-        +-------> Intake ---> database <----------+
-                                 |
-                              Checker   (plain rules, no AI)
-                                 |
-                          Quality officer  (confirms or clears, signs with a PIN)
-                                 |
-                            Audit trail
-```
+A number that comes through a port or a file is copied exactly, with no AI. If the box can't understand a line, it records nothing.
 
-**The AI reads. The rules compare. A person decides.** The AI never judges a sample.
+Spots are counted with ordinary image processing. A small neural network reads the meter's display, and nothing is recorded until a person says the number is right. The checks are plain rules, so the same readings always give the same answer.
 
-| Folder | What it holds |
-|---|---|
-| `src/Countersign.Core` | Test methods, the rules, signatures, the scale format. No database, no web |
-| `src/Countersign.Imaging` | Draws sheets and plates, reads handwriting, counts colonies |
-| `src/Countersign.Server` | The API, the database and live updates |
-| `src/Countersign.Box` | The program that would run inside the bench box |
-| `web` | The screens, in React and TypeScript |
-| `tools/Countersign.Train` | Trains the handwriting reader and measures it |
-| `tests` | 103 tests, including whole runs of the box against a live server. They start their own Postgres, so Docker must be running |
+With an API key, Claude can read photos of handwritten sheets and draft the officer's notes. That code is written and **has never been run**.
 
-## Stickers
+## If the lab still writes by hand
 
-Saving a weight or a machine result prints a numbered sticker. The analyst sticks it on the sheet and signs across its edge.
+Three of the tests can be kept on paper: strength, water content and a simple germ count. To try it, start a water content test and choose **This lab writes on paper** before the first reading. The software reads the handwritten sheet and compares it with the machines. The box can also print a numbered sticker for each weight or machine result, to stick on the sheet in place of writing.
 
-- **The sticker's number is its signed record's number.** So a sticker that isn't on the sheet points straight to the reading someone left out.
-- **The words on it are never trusted.** The software reads the square code and takes the number from the signed record.
-- **Every print is recorded,** so a second copy shows up.
-- **Germ counts stay handwritten,** because a person does the counting.
-
-## Made for Indian labs
-
-| What happens | What the product does |
-|---|---|
-| Power or network cut | The box saves each record before it says it worked, and sends it later |
-| Printer off or out of labels | Write by hand as before. Nothing is flagged |
-| A spill, a fan shaking the scale | One tap adds a reason, and a repeat becomes a small question |
-| Printouts must be signed and dated by the person who did the work | A sticker with no signature across it is flagged |
-| Heat and damp | Use a ribbon printer, not heat-printed paper. The scanned sheet is kept too |
-
-Still missing: the box doesn't know who is at the bench, and the screens are only in English.
-
-## Choices worth explaining
-
-- **The box pushes, and the server only accepts the next number.** A repeat is ignored and a gap is refused, so a lost connection can't lose or double a record.
-- **A problem is withdrawn only when good evidence explains it.** If a record fails its signature, or the record behind a problem is deleted, the problem stays and nobody can approve the sample. A problem that is withdrawn is kept on record, not deleted.
-- **The reader says when it isn't sure.** Below 85% confidence, nothing is compared until a person confirms the entry.
-- **A remark lowers a repeat from critical to minor.** Honest people repeat work, so the app asks for a decision and doesn't accuse. A failing run that was left out stays critical whatever the remark says.
-- **A new test is data, not code.** See `TestMethod.cs`.
-- **A sheet can't be swapped quietly.** A new sheet that replaces one with open problems raises a problem of its own.
-- **One writer at a time.** Each audit line carries the hash of the one before it. So every write takes a Postgres lock first, and two people can't both link to the same line.
-
-[ENGINEERING.md](ENGINEERING.md) lists everything left out on purpose, why, and what production would need.
+The built-in reader works offline, on flat scans of our own form. To try the Claude reader, set `ANTHROPIC_API_KEY` first. The photo then goes to Anthropic, so use made-up data only.
 
 ## What was measured
 
 | Check | Result | What it doesn't show |
 |---|---|---|
-| Offline reader on 100 new sheets | 831 of 831 entries right | It knows only the two handwriting fonts used to draw the sheets, Kalam and Patrick Hand. Real handwriting will be worse |
-| Problems planted in the practice month | All 20 raised | We wrote both the problems and the rules |
-| Plate counter on 39 drawn plates | All right | Real plates have glare, bubbles and colonies that touch |
+| The practice month | Raises exactly the 30 problems we expect | We wrote both the problems and the rules |
+| Spots on 31 drawn plates, with 0 to 30 spots | All right | Real plates have glare, bubbles and spots that touch |
+| Numbers on 500 drawn displays | All right | It knows one style of display |
+| Handwritten entries on 100 new drawn sheets | 831 of 831 right | It knows only the two handwriting fonts the sheets are drawn with. Real handwriting will be worse |
 
 ## What it can't catch
 
 - The right weight of the wrong powder
-- A weighing on a scale with no box
-- A real sticker copied with different words on it. The software uses the signed number, but a person reading the paper could be fooled
-- A blank plate scanned in place of the real one
+- A reading from a machine that isn't connected
+- A clean plate scanned and photographed in place of the real one
+- A test that was never started
+- A reading filed under the wrong test. The box trusts whichever test is open on the bench screen
 - Managers who order false records
-- A real photo, yet. The practice box signs the picture it is given. A real box has to take the picture itself, and that part isn't written
 
-## Turn on the Claude reader
-
-Set `ANTHROPIC_API_KEY` before you run it. The sheet photo then goes to Anthropic, so use made-up data only. If the call fails, the offline reader takes over.
-
-## Connect a real scale
-
-Start the box with the scale's port: `--ScalePort COM3`. It expects 9600 baud, 8-N-1 and the MT-SICS format.
+It makes a missing step easier to see, and it can still be fooled.
 
 ## Test it
 
@@ -123,4 +128,15 @@ Start the box with the scale's port: `--ScalePort COM3`. It expects 9600 baud, 8
 dotnet test
 ```
 
-Before real use it would need single sign-on, backups, a security chip, encrypted connections, checks on real sheets, and the formal testing that drug rules require.
+This runs the 155 tests. They include whole runs of the box against a live server. They start their own Postgres, so Docker must be running.
+
+[BROWSER TESTS] more tests use the app in a browser, the way a person would. Start the app first, then:
+
+```powershell
+cd web
+npm run e2e
+```
+
+They leave test data behind, and one of them changes a stored record on purpose. Start the practice lab again afterwards.
+
+[ENGINEERING.md](ENGINEERING.md) says what each folder holds, lists what the software promises with the test for each promise, and explains what was left out.

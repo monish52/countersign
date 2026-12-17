@@ -75,7 +75,11 @@ export function Scale({
         )
       }
       controls={
-        real ? (
+        real && byItself ? (
+          <p className="text-soft">
+            {s?.clearFirst ? 'Empty the scale first. It still holds the last weighing.' : 'Nothing to press. The box is listening.'}
+          </p>
+        ) : real ? (
           <Button onClick={save} busy={busy} disabled={!settled}>
             Save the weight
           </Button>

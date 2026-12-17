@@ -72,7 +72,14 @@ public sealed class NoteWriter(AnthropicClient? client, ILogger<NoteWriter> log)
         {
             Rules.ValueDiffers =>
                 $"Ask {analyst} how the written number was obtained. Check the original machine record and repeat the test if the sample allows.",
+            Rules.UnreportedRepeat when f.Paper is null && !s.OnPaper => $"Ask {analyst} why this reading was left out. Keep every reading with the record.",
             Rules.UnreportedRepeat => $"Ask {analyst} why the step was repeated and why it isn't on the sheet. Keep every reading with the record.",
+            Rules.TypedByHand => $"Ask {analyst} why the machine could not give this number, and repeat the step on a connected machine if the sample allows.",
+            Rules.NoResult => "Check what each machine sent and in which unit. Repeat the step that doesn't fit.",
+            Rules.WrongOrder => $"Ask {analyst} to explain the order of the steps. Repeat the test if it can't be explained.",
+            Rules.CountedTooSoon => "Treat the count as unproven. Keep the plate warm for the full time and count it again, or take a new plate.",
+            Rules.IncubatorOutOfRange or Rules.IncubatorNotWatched =>
+                "Find the incubator's own log for those hours, and check every other plate that was inside.",
             Rules.NoProof => $"Ask {analyst} which machine was used. If it isn't connected, record its number and attach the printout.",
             Rules.NeverScanned => "Find the sample and confirm it was received. Check the collection log for the same time.",
             Rules.TimeDiffers => $"Ask {analyst} when the entry was written. Compare with the neighbouring entries.",
@@ -86,15 +93,15 @@ public sealed class NoteWriter(AnthropicClient? client, ILogger<NoteWriter> log)
             Rules.StickerReprinted => $"Ask {analyst} for the other copy and the reason for printing again.",
             Rules.StickerUnsigned => $"Ask {analyst} to sign across the sticker with today's date and the reason it is late.",
             Rules.StickerLeftOff => $"Ask {analyst} why the number was written by hand. Find the sticker and keep it with the sheet.",
-            Rules.OtherTest => $"Ask {analyst} why the first test has no sheet. Keep its readings with this batch.",
+            Rules.OtherTest => $"Ask {analyst} why the first test was never finished. Keep its readings with this batch.",
             Rules.SheetReplaced => $"Put both sheets side by side. Ask {analyst} what was wrong with the first one, and keep them together.",
             Rules.LateRecord =>
-                "Find out why the box was offline. Compare this record with the signed sheet, and decide whether the batch has to be looked at again.",
+                "Find out why the box was offline. Compare this reading with the signed result, and decide whether the batch has to be looked at again.",
             Rules.UnreadableEntry => $"Ask {analyst} what was meant, and correct the entry with one line through it, a dated signature and a reason.",
             Rules.RecordChanged => "Stop using this record. Ask the system owner who had access to the database and restore the signed copy.",
             _ => $"Review the record with {analyst}.",
         };
-        var sides = f.Device is null ? $"On paper: {f.Paper}." : $"On paper: {f.Paper}. From the machine: {f.Device}.";
-        return $"{f.Title} on sample {s.Id} ({m.Name.ToLowerInvariant()}, batch {s.Batch}). {sides} {f.Detail} Next: {next}";
+        var sides = (f.Paper is null ? "" : $"On paper: {f.Paper}. ") + (f.Device is null ? "" : $"Recorded: {f.Device}. ");
+        return $"{f.Title} on sample {s.Id} ({m.Name.ToLowerInvariant()}, batch {s.Batch}). {sides}{f.Detail} Next: {next}";
     }
 }

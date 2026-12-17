@@ -23,7 +23,7 @@ public static class Migrations
         c.Execute(
             """
             ALTER TABLE samples
-                ADD onPaper BOOLEAN NOT NULL DEFAULT TRUE, ADD finishedBy TEXT, ADD finishedAt BIGINT, ADD result DOUBLE PRECISION;
+                ADD onPaper BOOLEAN NOT NULL DEFAULT TRUE, ADD finishedBy TEXT, ADD finishedAt BIGINT;
             ALTER TABLE samples ALTER onPaper SET DEFAULT FALSE;
             CREATE TABLE marks (
                 boxId TEXT NOT NULL, seq BIGINT NOT NULL, sampleId TEXT NOT NULL REFERENCES samples(id), reason TEXT NOT NULL,

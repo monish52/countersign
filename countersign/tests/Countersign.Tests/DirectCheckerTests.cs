@@ -118,7 +118,11 @@ public class DirectCheckerTests
     [Fact]
     public void A_typed_number_counts_but_is_marked_as_unproven()
     {
-        var r = Check(Methods.Water, [Saw(EventTypes.Scan, "scan"), Saw(EventTypes.Weight, "before", 2.0092, "g")], typed: [new("after", 1.9611, "Meera N")]);
+        var r = Check(
+            Methods.Water,
+            [Saw(EventTypes.Scan, "scan"), Saw(EventTypes.Weight, "before", 2.0092, "g")],
+            typed: [new("after", 1.9611, "Meera N", 0)]
+        );
         Assert.Equal((2.39, Rules.TypedByHand), (r.Result, Assert.Single(r.Findings).Rule));
         Assert.Empty(r.Missing);
     }
@@ -127,9 +131,90 @@ public class DirectCheckerTests
     public void A_machine_reading_beats_a_typed_one()
     {
         BoxEvent[] events = [Saw(EventTypes.Scan, "scan"), Saw(EventTypes.Weight, "before", 2.0092, "g"), Saw(EventTypes.Weight, "after", 1.9611, "g")];
-        var r = Check(Methods.Water, events, typed: [new("after", 1.5, "Meera N")]);
+        var r = Check(Methods.Water, events, typed: [new("after", 1.5, "Meera N", 0)]);
         Assert.Equal(2.39, r.Result);
-        Assert.Empty(r.Findings);
+        var f = Assert.Single(r.Findings); // and the officer still hears what was typed
+        Assert.Equal(Rules.TypedByHand, f.Rule);
+        Assert.Contains("1.9611 g", f.Detail);
+    }
+
+    [Fact]
+    public void Typing_a_second_number_does_not_hide_the_first()
+    {
+        var r = Check(
+            Methods.Acidity,
+            [Saw(EventTypes.Scan, "scan")],
+            typed: [new("acidity", 5.9, "Meera N", 1), new("acidity", 5.0, "Meera N", 2), new("acidity", 5.0, "Meera N", 3)]
+        );
+        Assert.Equal(5.0, r.Result);
+        Assert.Equal(["5.90 pH", "5.00 pH"], r.Findings.Where(f => f.Rule == Rules.TypedByHand).Select(f => f.Device));
+    }
+
+    [Fact]
+    public void A_reading_that_came_too_late_never_replaces_the_signed_result()
+    {
+        BoxEvent[] events = [Saw(EventTypes.Scan, "scan"), Saw(EventTypes.Value, "acidity", 5.0, "pH"), Saw(EventTypes.Value, "acidity", 5.45, "pH")];
+        var late = new HashSet<RecordRef> { RecordRef.Of(events[2]) };
+        var r = DirectChecker.Check(new("S-1", Methods.Acidity, events, [], [], ms => DateTimeOffset.FromUnixTimeMilliseconds(ms).UtcDateTime, Late: late));
+        Assert.Equal(5.0, r.Result);
+        var f = Assert.Single(r.Findings);
+        Assert.Equal((Rules.LateRecord, Severity.Critical), (f.Rule, f.Severity));
+        Assert.Contains("5.45 pH", f.Detail);
+    }
+
+    [Fact]
+    public void A_scan_that_came_late_only_fills_the_gap()
+    {
+        BoxEvent[] events = [Saw(EventTypes.Scan, "scan"), Saw(EventTypes.Value, "acidity", 5.0, "pH")];
+        var late = new HashSet<RecordRef> { RecordRef.Of(events[0]) };
+        Assert.Empty(
+            DirectChecker.Check(new("S-1", Methods.Acidity, events, [], [], ms => DateTimeOffset.FromUnixTimeMilliseconds(ms).UtcDateTime, Late: late)).Findings
+        );
+    }
+
+    [Fact]
+    public void A_test_whose_result_cannot_be_worked_out_is_never_quiet()
+    {
+        // A scale set to carats. Every step has a reading, and the sum still can't be done.
+        var r = Check(Methods.Water, [Saw(EventTypes.Scan, "scan"), Saw(EventTypes.Weight, "before", 10.1, "ct"), Saw(EventTypes.Weight, "after", 1.96, "g")]);
+        Assert.Null(r.Result);
+        Assert.Equal((Rules.NoResult, Severity.Critical), (Assert.Single(r.Findings).Rule, r.Findings[0].Severity));
+        // An air sampler that drew nothing.
+        var events = Plate(spots: 30);
+        events[2].Value = 0;
+        Assert.Equal(Rules.NoResult, Assert.Single(CheckPlate(events).Findings).Rule);
+    }
+
+    [Fact]
+    public void A_test_that_is_not_complete_has_no_result_yet_and_that_is_no_problem() =>
+        Assert.Empty(Check(Methods.Water, [Saw(EventTypes.Scan, "scan"), Saw(EventTypes.Weight, "before", 2.0, "g")]).Findings);
+
+    [Fact]
+    public void A_scan_after_the_work_is_in_the_wrong_order()
+    {
+        var events = new[] { Saw(EventTypes.Value, "acidity", 5.0, "pH"), Saw(EventTypes.Scan, "scan") };
+        Assert.Equal(Rules.WrongOrder, Assert.Single(Check(Methods.Acidity, events).Findings).Rule);
+    }
+
+    [Fact]
+    public void The_two_weights_of_a_strength_test_may_come_in_any_order()
+    {
+        BoxEvent[] events =
+        [
+            Saw(EventTypes.Scan, "scan"),
+            Saw(EventTypes.Weight, "smp", 250.35, "mg"),
+            Saw(EventTypes.Weight, "std", 50.12, "mg"),
+            Saw(EventTypes.Run, "run", 99.6, "%"),
+        ];
+        Assert.Empty(Check(Methods.Strength, events).Findings);
+    }
+
+    [Fact]
+    public void A_known_step_with_the_wrong_kind_of_reading_is_never_lost()
+    {
+        var odd = Saw(EventTypes.Display, "acidity", 6.4, "pH");
+        var r = Check(Methods.Acidity, [Saw(EventTypes.Scan, "scan"), odd, Saw(EventTypes.Value, "acidity", 5.0, "pH")]);
+        Assert.Equal([RecordRef.Of(odd)], Assert.Single(r.Findings).Events);
     }
 
     [Fact]
@@ -196,7 +281,7 @@ public class DirectCheckerTests
     public void A_count_for_a_plate_nobody_collected_is_caught()
     {
         // What a regulator found: logged, counted, and never collected.
-        var r = CheckPlate([At(0, EventTypes.PlateLabel, "label")], typed: [new("air", 1000, "Meera N"), new("plate", 2, "Meera N")]);
+        var r = CheckPlate([At(0, EventTypes.PlateLabel, "label")], typed: [new("air", 1000, "Meera N", 60 * Hour), new("plate", 2, "Meera N", 60 * Hour)]);
         var critical = r.Findings.Where(f => f.Severity == Severity.Critical).Select(f => f.Title).ToList();
         Assert.Equal(["This plate was never collected", "This plate never went into the incubator"], critical);
         Assert.Equal(2, r.Findings.Count(f => f.Rule == Rules.TypedByHand));
@@ -207,6 +292,42 @@ public class DirectCheckerTests
     [InlineData(48, false)]
     public void A_plate_counted_before_two_days_is_too_soon(double hours, bool tooSoon) =>
         Assert.Equal(tooSoon, CheckPlate(Plate(hours)).Findings.Any(f => f.Rule == Rules.CountedTooSoon));
+
+    [Fact]
+    public void Scanning_the_plate_in_again_after_the_count_hides_nothing()
+    {
+        var events = Plate(0.2);
+        Assert.Contains(CheckPlate(events).Findings, f => f.Rule == Rules.CountedTooSoon);
+        events.Add(At(2, EventTypes.Scan, "warm"));
+        var rules = CheckPlate(events).Findings.Select(f => f.Rule).ToList();
+        Assert.Contains(Rules.CountedTooSoon, rules);
+        Assert.Contains(Rules.WrongOrder, rules);
+    }
+
+    [Fact]
+    public void A_typed_count_can_be_too_soon_as_well()
+    {
+        var events = Plate()[..4];
+        var r = CheckPlate(events, typed: [new("plate", 2, "Meera N", events[3].At + 12 * 60_000)]);
+        Assert.Equal([Rules.CountedTooSoon, Rules.TypedByHand], r.Findings.Select(f => f.Rule));
+    }
+
+    [Theory]
+    [InlineData(12, false)]
+    [InlineData(16, true)]
+    public void An_incubator_that_was_silent_for_half_a_day_was_not_watching(int hours, bool reported)
+    {
+        var heat = Enumerable.Range(0, 72 / hours + 1).Select(i => At(1 + i * hours, EventTypes.Temperature, null, 32, "°C", 1000 + i)).ToList();
+        Assert.Equal(reported, CheckPlate(Plate(), heat).Findings.Any(f => f.Rule == Rules.IncubatorNotWatched));
+    }
+
+    [Fact]
+    public void A_photo_that_shows_no_whole_plate_is_reported_once()
+    {
+        var events = Plate();
+        events[4].Value = null;
+        Assert.Equal(Rules.PhotoUnclear, Assert.Single(CheckPlate(events).Findings).Rule);
+    }
 
     [Theory]
     [InlineData(29.9, "The incubator was too cold")]
@@ -255,6 +376,11 @@ public class DirectCheckerTests
             [Saw(EventTypes.Scan, "scan"), Saw(EventTypes.Weight, "before", 2.0092, "g"), stray, Saw(EventTypes.Weight, "after", 1.9611, "g")]
         );
         Assert.Equal("A reading came in that fits no step", Assert.Single(r.Findings).Title);
+
+        BoxEvent[] again = [Saw(EventTypes.Scan, "scan"), Saw(EventTypes.Weight, "before", 2.0092, "g"), stray, Saw(EventTypes.Weight, "after", 1.9611, "g")];
+        var explained = Assert.Single(Check(Methods.Water, again, [Not(stray, "Rinsing the probe")]).Findings);
+        Assert.Equal(Severity.Minor, explained.Severity);
+        Assert.Contains("Rinsing the probe", explained.Detail);
     }
 
     [Fact]

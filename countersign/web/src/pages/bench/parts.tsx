@@ -8,7 +8,8 @@ export type Act = (path: string, v?: unknown) => Promise<BoxEvent | null>
 export type Raw = <T>(path: string, v?: unknown) => Promise<T>
 
 /** What every station of a test without paper is given. */
-export type StationProps = { id: string; step: Step; live: BoxLive | null; act: Act; raw: Raw }
+/** @property by The word this page uses to say the bench is its own. */
+export type StationProps = { id: string; step: Step; live: BoxLive | null; act: Act; raw: Raw; by: string }
 
 export const Station = ({
   title,

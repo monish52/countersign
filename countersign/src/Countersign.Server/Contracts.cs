@@ -21,6 +21,9 @@ public sealed record Number(double? Value);
 
 public sealed record Pin(string? Code);
 
+/// <param name="Seen">How many readings were on screen when the analyst signed.</param>
+public sealed record Finished(string? Code, int? Seen);
+
 public sealed record DrawSheet(Dictionary<string, string?>? Values, int Seed, string? Smudge, Dictionary<string, StickerFace>? Stickers);
 
 public sealed record EntryFix(string? Value);
@@ -54,7 +57,6 @@ public sealed class SampleLine
     public bool OnPaper { get; set; }
     public string? FinishedBy { get; set; }
     public long? FinishedAt { get; set; }
-    public double? Result { get; set; }
 }
 
 public sealed class FindingLine
@@ -184,6 +186,7 @@ public static class Views
             used = used.Select(x => x.ToString()).ToList(),
             missing = check.Missing.Select(m => m.Key).ToList(),
             notUsed = c.Query<MarkRow>("SELECT * FROM marks WHERE sampleId = @Id ORDER BY setAt", sample).ToList(),
+            late = Readings.Late(c, sample).Select(x => x.ToString()).ToList(),
             typed = c.Query<TypedRow>("SELECT * FROM typed WHERE sampleId = @Id ORDER BY id", sample).ToList(),
         };
     }

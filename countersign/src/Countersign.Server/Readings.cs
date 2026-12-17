@@ -61,12 +61,16 @@ public sealed class Readings(Db db, Live live, Auth auth)
     {
         if (value is not { } v || !double.IsFinite(v) || Math.Abs(v) > 1e9)
             throw new RuleBroken("Type a number.");
+        if (v < 0)
+            throw new RuleBroken("No machine here gives a number below zero.");
         db.Write(c =>
         {
             var sample = MustBeOpen(c, sampleId, by);
             var step = Methods.Get(sample.MethodId).Steps.FirstOrDefault(s => s.Key == stepKey) ?? throw new RuleBroken("This test has no such step.");
             if (step.EventType is EventTypes.Scan or EventTypes.PlateLabel)
                 throw new RuleBroken("A scan can't be typed in.");
+            if (step.EventType == EventTypes.Photo && v != Math.Floor(v))
+                throw new RuleBroken("Type a whole number of spots.");
             if (Check(c, sample).Used.ContainsKey(stepKey))
                 throw new RuleBroken("A machine already gave this reading, so it can't be typed over.");
             c.Execute(
@@ -87,22 +91,24 @@ public sealed class Readings(Db db, Live live, Auth auth)
     }
 
     /// <summary>The analyst says the work is complete. After this nothing about it can be changed, only decided.</summary>
-    public async Task Finish(string sampleId, string? pin, Person by)
+    /// <param name="seen">A reading that came in while the PIN was typed has to be looked at first.</param>
+    public async Task Finish(string sampleId, string? pin, int? seen, Person by)
     {
         auth.MustFit(by, pin);
         db.Write(c =>
         {
             var sample = MustBeOpen(c, sampleId, by);
+            if (seen != Store.EventsOf(c, sampleId).Count)
+                throw new Stale("A new reading came in. Look at it, then sign.");
             var check = Check(c, sample);
             if (check.Missing.Count > 0)
                 throw new RuleBroken($"Still to do: {string.Join(", ", check.Missing.Select(s => char.ToLowerInvariant(s.Label[0]) + s.Label[1..]))}.");
             c.Execute(
-                "UPDATE samples SET finishedBy = @Name, finishedAt = @now, result = @Result WHERE id = @sampleId",
+                "UPDATE samples SET finishedBy = @Name, finishedAt = @now WHERE id = @sampleId",
                 new
                 {
                     by.Name,
                     now = Clock.Now(),
-                    check.Result,
                     sampleId,
                 }
             );
@@ -120,6 +126,8 @@ public sealed class Readings(Db db, Live live, Auth auth)
             var s = Store.Sample(c, sampleId);
             if (s.SignedOff || s.FinishedAt is not null)
                 throw new RuleBroken("This test is already finished.");
+            if (s.AnalystId != by.Id)
+                throw new NotAllowed("Only the person doing this test can do that.");
             if (Store.LatestSheet(c, sampleId) is not null)
                 throw new RuleBroken("A sheet has been added, so this test stays on paper.");
             if (s.OnPaper == on)
@@ -149,12 +157,17 @@ public sealed class Readings(Db db, Live live, Auth auth)
                 NotUsed(c, sample.Id),
                 TypedIn(c, sample.Id),
                 Clock.Local,
-                Temperatures(c, sample)
+                Temperatures(c, sample),
+                Late(c, sample)
             )
         );
 
-    /// <summary>What the incubator said while this plate was inside it.</summary>
-    static List<BoxEvent> Temperatures(NpgsqlConnection c, SampleRow s) =>
+    /// <summary>The readings that came in after the analyst signed, because a box had been offline.</summary>
+    public static HashSet<RecordRef> Late(NpgsqlConnection c, SampleRow s) =>
+        [.. c.Query<RecordRef>("SELECT boxId, seq FROM events WHERE sampleId = @Id AND receivedAt > @FinishedAt", s)];
+
+    /// <summary>What the incubator said from the moment this plate first went in. The rules pick out the part that matters.</summary>
+    public static List<BoxEvent> Temperatures(NpgsqlConnection c, SampleRow s) =>
         Methods.Get(s.MethodId).Warming is not { } w
             ? []
             :
@@ -162,15 +175,15 @@ public sealed class Readings(Db db, Live live, Auth auth)
                 .. c.Query<BoxEvent>(
                     """
                     SELECT * FROM events WHERE type = 'temperature'
-                        AND at >= (SELECT MAX(at) FROM events WHERE sampleId = @Id AND step = @From)
-                        AND at <= COALESCE((SELECT MAX(at) FROM events WHERE sampleId = @Id AND step = @Until), 9223372036854775807)
+                        AND at >= (SELECT MIN(at) FROM events WHERE sampleId = @Id AND step = @From)
+                        AND at <= COALESCE(@FinishedAt, 9223372036854775807)
                     ORDER BY at
                     """,
                     new
                     {
                         s.Id,
                         w.From,
-                        w.Until,
+                        s.FinishedAt,
                     }
                 ),
             ];
@@ -184,7 +197,7 @@ public sealed class Readings(Db db, Live live, Auth auth)
     public static List<TypedIn> TypedIn(NpgsqlConnection c, string sampleId) =>
         [
             .. c.Query<TypedRow>("SELECT * FROM typed WHERE sampleId = @sampleId ORDER BY id", new { sampleId })
-                .Select(t => new TypedIn(t.Step, t.Value, t.TypedBy)),
+                .Select(t => new TypedIn(t.Step, t.Value, t.TypedBy, t.TypedAt)),
         ];
 
     static string ResultText(SampleRow s, double? result)

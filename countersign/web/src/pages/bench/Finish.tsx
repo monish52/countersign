@@ -24,7 +24,7 @@ export function Finish({ d, onDoNotUse }: { d: SampleFull; onDoNotUse: (e: BoxEv
     setBusy(true)
     setError('')
     try {
-      await send('POST', `/samples/${d.sample.id}/finish`, { code: pin })
+      await send('POST', `/samples/${d.sample.id}/finish`, { code: pin, seen: d.events.length })
       await queries.invalidateQueries()
     } catch (x) {
       setError((x as Error).message)
@@ -41,9 +41,13 @@ export function Finish({ d, onDoNotUse }: { d: SampleFull; onDoNotUse: (e: BoxEv
             {num(result, d.method.fields.find((f) => f.key === d.method.resultField)!.decimals)}
           </span>
           <span className="text-xl text-soft">{d.method.resultUnit}</span>
-          <span className={`rounded-full px-3 py-1 text-sm font-medium ${passes ? 'bg-ok-bg text-ok' : 'bg-bad-bg text-bad'}`}>
-            {passes ? 'Within the limit' : 'Outside the limit'}
-          </span>
+          {result === undefined || result === null ? (
+            <span className="text-bad">The result can't be worked out. Look for a zero, or a machine set to another unit.</span>
+          ) : (
+            <span className={`rounded-full px-3 py-1 text-sm font-medium ${passes ? 'bg-ok-bg text-ok' : 'bg-bad-bg text-bad'}`}>
+              {passes ? 'Within the limit' : 'Outside the limit'}
+            </span>
+          )}
         </p>
         <p className="mt-1 text-soft">
           The limit is {d.method.limit}.{d.method.formula && ` Worked out as ${d.method.formula}.`}

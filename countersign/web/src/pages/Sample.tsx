@@ -247,7 +247,9 @@ function Result({ d }: { d: SampleFull }) {
       <div>
         {result === undefined || result === null ? (
           <p className="text-lg text-soft">
-            {missing.length === 1 ? 'One reading is' : `${missing.length} readings are`} still missing, so there is no result yet.
+            {missing.length === 0
+              ? "The result can't be worked out from these readings."
+              : `${missing.length === 1 ? 'One reading is' : `${missing.length} readings are`} still missing, so there is no result yet.`}
           </p>
         ) : (
           <p className="flex flex-wrap items-baseline gap-x-3">

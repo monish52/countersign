@@ -38,13 +38,18 @@ public sealed class PracticeScale : IPortLink
     string unit = "mg";
     int decimals = 2,
         settling;
+    bool emptyFirst;
 
     public bool IsReal => false;
 
-    public void Put(double value, string u, int dp)
+    /// <param name="afterEmpty">Show an empty pan once before this weight, as if the dish from the last step was taken off first.</param>
+    public void Put(double value, string u, int dp, bool afterEmpty = false)
     {
         lock (gate)
+        {
             (target, unit, decimals, settling) = (value, u, dp, 9);
+            emptyFirst |= afterEmpty;
+        }
     }
 
     public void TakeOff()
@@ -57,6 +62,11 @@ public sealed class PracticeScale : IPortLink
     {
         lock (gate)
         {
+            if (emptyFirst)
+            {
+                (emptyFirst, shown) = (false, 0);
+                return ScaleProtocol.Format(true, 0, unit, decimals);
+            }
             if (settling > 0)
             {
                 settling--;
@@ -79,18 +89,20 @@ public sealed class PracticeScale : IPortLink
     }
 }
 
-/// <summary>Listens to the scale and notices when a weight settles and is taken off without being saved.</summary>
+/// <summary>Listens to the scale. Every weight that settles is recorded: saved, or as one that was taken off without being saved.</summary>
 public sealed class ScaleWatcher(IPortLink link, BoxState box, ILogger<ScaleWatcher> log) : BackgroundService
 {
     // The scale's loop and the screen's requests both touch these, so every use is under the lock.
     readonly object gate = new();
     (string? SampleId, string? Step) work;
-    (double Value, string Unit)? unsaved;
-    bool saved,
-        byItself;
+    ScaleLine? signed, // what is on the pan and already in a record
+        unsaved; // what settled on the pan and is in no record yet
+    bool byItself,
+        clearFirst;
     ScaleLine now = new(false, 0, "mg");
     string lastLine = "";
     long? heardAt;
+    string? problem;
 
     public const string Machine = "SC-01";
 
@@ -101,7 +113,7 @@ public sealed class ScaleWatcher(IPortLink link, BoxState box, ILogger<ScaleWatc
         get
         {
             lock (gate)
-                return new(Machine, "Scale", "port", heardAt, lastLine);
+                return new(Machine, "Scale", "port", heardAt, lastLine, problem);
         }
     }
 
@@ -114,32 +126,52 @@ public sealed class ScaleWatcher(IPortLink link, BoxState box, ILogger<ScaleWatc
         }
     }
 
-    static bool IsEmpty(ScaleLine r) => Math.Abs(r.Value) < 0.001;
+    /// <summary>What is on the pan was put there for the step before, so nothing is signed for this one until the pan has been empty.</summary>
+    public bool ClearFirst
+    {
+        get
+        {
+            lock (gate)
+                return clearFirst;
+        }
+    }
+
+    /// <summary>A scale set to zero with the dish on it shows less than nothing once the dish is lifted off.</summary>
+    static bool IsEmpty(ScaleLine r) => r.Value < 0.001;
+
+    /// <summary>More than 0.1 % apart. Less than that is only the last digit flickering.</summary>
+    static bool Differs(ScaleLine a, ScaleLine b) => a.Unit != b.Unit || Math.Abs(a.Value - b.Value) > a.Value * 0.001;
 
     /// <summary>The person has moved to this step. Adding more powder in the same step is still the same weighing.</summary>
+    /// <param name="sampleId">Empty when no test is open.</param>
     /// <param name="recordByItself">For a test without paper: a steady weight is signed at once, and nobody presses anything.</param>
-    public void WorkingOn(string sampleId, string step, bool recordByItself = false)
+    public void WorkingOn(string? sampleId, string? step, bool recordByItself = false)
     {
         lock (gate)
         {
-            if (work == (sampleId, step))
-                return;
-            Leave();
-            (work, saved, byItself) = ((sampleId, step), false, recordByItself);
+            if (work != (sampleId, step))
+            {
+                Leave();
+                work = (sampleId, step);
+                clearFirst = heardAt is not null && !(now.Stable && IsEmpty(now));
+            }
+            byItself = recordByItself;
         }
     }
 
     /// <summary>Signs the settled weight, once for each time something is put on the scale.</summary>
-    public List<BoxEvent> Save(string sampleId, string step)
+    public List<BoxEvent> Save(string? sampleId, string? step)
     {
         lock (gate)
         {
             if (!now.Stable || IsEmpty(now))
                 throw new BoxRefused("Wait for the weight to settle.");
-            if (saved)
+            if (clearFirst)
+                throw new BoxRefused("This was on the scale before this step. Take it off first.");
+            if (signed is not null)
                 throw new BoxRefused("This weight is already saved. Take it off before you weigh again.");
             var records = box.RecordAndPrint(EventTypes.Weight, sampleId, step, now.Value, now.Unit, Machine);
-            (saved, unsaved) = (true, null); // only after it was recorded, so a failure still counts as unsaved
+            (signed, unsaved) = (now, null); // only after it was recorded, so a failure still counts as unsaved
             return records;
         }
     }
@@ -151,8 +183,7 @@ public sealed class ScaleWatcher(IPortLink link, BoxState box, ILogger<ScaleWatc
             try
             {
                 await foreach (var line in link.Lines(stop))
-                    if (ScaleProtocol.Parse(line) is { } r)
-                        Heard(line, r);
+                    Heard(line);
             }
             catch (Exception e) when (!stop.IsCancellationRequested)
             {
@@ -162,33 +193,50 @@ public sealed class ScaleWatcher(IPortLink link, BoxState box, ILogger<ScaleWatc
         }
     }
 
+    public void Heard(string line)
+    {
+        if (string.IsNullOrWhiteSpace(line))
+            return;
+        if (ScaleProtocol.Parse(line) is { } r)
+        {
+            Heard(line, r);
+            return;
+        }
+        lock (gate)
+        {
+            (lastLine, heardAt, problem) = (line.Trim(), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), PortMachine.NotUnderstood);
+            now = now with { Stable = false }; // the last weight may not be what is on it any more
+        }
+    }
+
     public void Heard(string line, ScaleLine r)
     {
         lock (gate)
         {
-            (lastLine, now, heardAt) = (line, r, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            (lastLine, now, heardAt, problem) = (line, r, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), null);
             if (!r.Stable)
                 return;
-            if (!IsEmpty(r) && !saved && byItself && work is { SampleId: { } sample, Step: { } step })
-            {
-                box.Record(EventTypes.Weight, sample, step, r.Value, r.Unit, machine: Machine);
-                saved = true;
-            }
-            else if (!IsEmpty(r) && !saved)
-                unsaved = (r.Value, r.Unit);
-            else if (IsEmpty(r))
+            if (IsEmpty(r))
             {
                 Leave();
-                saved = false;
+                (signed, clearFirst) = (null, false);
             }
+            else if (signed is null && !clearFirst && byItself && work is { SampleId: { } sample, Step: { } step })
+            {
+                box.Record(EventTypes.Weight, sample, step, r.Value, r.Unit, machine: Machine);
+                (signed, unsaved) = (r, null);
+            }
+            else if (signed is null || Differs(signed, r))
+                unsaved = r;
         }
     }
 
+    /// <summary>Signs a weight nobody saved, for the test that was open when it settled. With no test open it belongs to none.</summary>
     void Leave()
     {
-        if (unsaved is not { } u || work.SampleId is null)
+        if (unsaved is not { } u)
             return;
         box.Record(EventTypes.WeightUnsaved, work.SampleId, work.Step, u.Value, u.Unit, machine: Machine);
-        unsaved = null;
+        (signed, unsaved) = (u, null); // it may still be on the pan, and once is enough
     }
 }

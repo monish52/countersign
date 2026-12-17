@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
-using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Channels;
 using Countersign.Core;
@@ -9,7 +8,8 @@ namespace Countersign.Box;
 
 /// <summary>What the box knows about one machine plugged into it.</summary>
 /// <param name="WayIn">port, file or camera.</param>
-public sealed record MachineView(string Id, string Name, string WayIn, long? LastAt, string? LastText);
+/// <param name="Problem">What the box couldn't read from it, in words for the person at the bench.</param>
+public sealed record MachineView(string Id, string Name, string WayIn, long? LastAt, string? LastText, string? Problem = null);
 
 /// <summary>Something the box can read. However it is read, what comes out is one signed reading with the machine's name on it.</summary>
 public interface IMachine
@@ -22,14 +22,42 @@ public interface IMachine
 /// </summary>
 public sealed class Bench
 {
-    readonly object gate = new();
-    (string? SampleId, string? Step, string? Type) now;
+    const int LongestBy = 40;
 
+    readonly object gate = new();
+    (string? SampleId, string? Step, string? Type, string? By) now;
+
+    /// <summary>The page that has the bench. Empty after a start, so a page can tell that the box forgot its test.</summary>
+    public string? By
+    {
+        get
+        {
+            lock (gate)
+                return now.By;
+        }
+    }
+
+    /// <param name="sampleId">Empty to free the bench.</param>
     /// <param name="type">The kind of reading this step waits for.</param>
-    public void Set(string? sampleId, string? step, string? type)
+    /// <param name="by">A random word the page picked for itself.</param>
+    public void Set(string? sampleId, string? step, string? type, string? by = null)
+    {
+        if (by?.Length > LongestBy)
+            throw new BoxRefused($"A page's own word can have at most {LongestBy} letters.");
+        lock (gate)
+        {
+            if (sampleId is not null)
+                now = (sampleId, step, type, by);
+            else if (by is null || by == now.By) // a page that closes must not free a bench another page has taken since
+                now = default;
+        }
+    }
+
+    /// <summary>Whether this page has the bench. A page that gives no word is known by its sample.</summary>
+    public bool IsHeldBy(string? by, string? sampleId)
     {
         lock (gate)
-            now = (sampleId, step, type);
+            return by is null ? now.SampleId == sampleId : now.By == by;
     }
 
     /// <summary>The sample on the bench, and the step if it was waiting for this kind of reading.</summary>
@@ -49,6 +77,8 @@ public sealed class PortMachine(string id, string name, IPortLink link, Func<str
     : BackgroundService,
         IMachine
 {
+    public const string NotUnderstood = "The box didn't understand the last line this machine sent, so nothing was recorded from it.";
+
     MachineView view = new(id, name, "port", null, null);
 
     public MachineView View => view;
@@ -72,9 +102,17 @@ public sealed class PortMachine(string id, string name, IPortLink link, Func<str
 
     public BoxEvent? Heard(string line)
     {
+        if (string.IsNullOrWhiteSpace(line))
+            return null;
         // A line the box doesn't understand is shown on the machine's page, and never guessed at.
-        view = view with { LastAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), LastText = line.Trim() };
-        if (parse(line) is not { Done: true } r)
+        var understood = parse(line);
+        view = view with
+        {
+            LastAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            LastText = line.Trim(),
+            Problem = understood is null ? NotUnderstood : null,
+        };
+        if (understood is not { Done: true } r)
             return null;
         var (sampleId, step) = r.Type == EventTypes.Temperature ? (null, null) : bench.For(r.Type);
         return box.Record(r.Type, sampleId, step, r.Value, r.Unit, machine: id);
@@ -92,9 +130,12 @@ public sealed class FileMachine(string id, string name, string folder, string ty
     : BackgroundService,
         IMachine
 {
-    const int MostBytes = 1_000_000;
+    const int MostBytes = 1_000_000,
+        Patience = 5; // looks, about 2 seconds. A file the machine is still writing is whole by then
+    const string NoFolder = "The box can't read or write in this machine's folder.";
     readonly string memory = Path.Combine(folder, ".taken.json");
-    readonly HashSet<string> taken = [];
+    readonly HashSet<string> taken = [.. SafeFile.Read<List<string>>(Path.Combine(folder, ".taken.json")) ?? []];
+    readonly SortedDictionary<string, (int Looks, string Why)> stuck = [];
     MachineView view = new(id, name, "file", null, null);
 
     public MachineView View => view;
@@ -104,7 +145,6 @@ public sealed class FileMachine(string id, string name, string folder, string ty
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
         Directory.CreateDirectory(folder);
-        taken.UnionWith(SafeFile.Read<List<string>>(memory) ?? []);
         while (!stop.IsCancellationRequested)
         {
             try
@@ -113,7 +153,9 @@ public sealed class FileMachine(string id, string name, string folder, string ty
             }
             catch (Exception e) when (!stop.IsCancellationRequested)
             {
-                log.LogWarning("{Machine}'s folder can't be read: {Reason}", id, e.Message);
+                if (view.Problem != NoFolder)
+                    log.LogWarning("{Machine}'s folder can't be read: {Reason}", id, e.Message);
+                view = view with { Problem = NoFolder };
             }
             await Task.Delay(400, stop).ContinueWith(_ => { }, CancellationToken.None);
         }
@@ -125,35 +167,66 @@ public sealed class FileMachine(string id, string name, string folder, string ty
         var found = new List<BoxEvent>();
         if (!box.Joined)
             return found;
-        foreach (var path in Directory.EnumerateFiles(folder, "*.csv").Order())
+        var files = Directory.EnumerateFiles(folder, "*.csv").Order().ToList();
+        foreach (var gone in stuck.Keys.Except(files).ToList())
+            stuck.Remove(gone);
+        foreach (var path in files)
         {
-            byte[] bytes;
+            var before = taken.Count;
             try
             {
-                if (new FileInfo(path).Length > MostBytes)
-                    continue;
-                bytes = File.ReadAllBytes(path);
+                if (Take(path) is { } e)
+                    found.Add(e);
+                stuck.Remove(path);
             }
-            catch (IOException)
+            catch (Exception e) // whatever is wrong with this file, the next one still gets its turn
             {
-                continue; // the machine is still writing it. It will be there next time
+                NotTaken(path, e);
             }
-            var mark = Convert.ToHexStringLower(SHA256.HashData(bytes));
-            if (bytes.Length == 0 || taken.Contains(mark))
-                continue;
-            var text = Encoding.UTF8.GetString(bytes);
-            if (parse(text) is not { } r)
-                continue; // half a file, or not a result
-            found.Add(box.Record(type, r.SampleId, step, r.Value, r.Unit, bytes, id));
-            taken.Add(mark);
-            SafeFile.Write(memory, taken);
+            if (taken.Count > before)
+                SafeFile.Write(memory, taken); // outside the try, because if this fails the file isn't to blame
+        }
+        var named = stuck.Where(s => s.Value.Looks >= Patience).Take(3).Select(s => $"{Path.GetFileName(s.Key)} wasn't recorded, because {s.Value.Why}.");
+        view = view with { Problem = string.Join(" ", named) is { Length: > 0 } problem ? problem : null };
+        return found;
+    }
+
+    BoxEvent? Take(string path)
+    {
+        if (new FileInfo(path).Length > MostBytes)
+            throw new InvalidDataException("it is bigger than 1 MB");
+        var bytes = File.ReadAllBytes(path);
+        var mark = EventChain.Sha(bytes);
+        if (taken.Contains(mark))
+            return null;
+        BoxEvent? e = null;
+        if (!box.HasSigned(id, mark))
+        {
+            var r = parse(Encoding.UTF8.GetString(bytes)) ?? throw new InvalidDataException("the box can't find a result in it");
+            e = box.Record(type, r.SampleId, step, r.Value, r.Unit, bytes, id);
             view = view with
             {
                 LastAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                 LastText = $"{Path.GetFileName(path)}: {r.Value.ToString(CultureInfo.InvariantCulture)} {r.Unit}",
             };
         }
-        return found;
+        taken.Add(mark);
+        return e;
+    }
+
+    /// <summary>Half a file looks like a bad one, so a file is named only after it has stayed that way for a few looks.</summary>
+    void NotTaken(string path, Exception e)
+    {
+        var looks = stuck.GetValueOrDefault(path).Looks + 1;
+        var why = e switch
+        {
+            InvalidDataException => e.Message,
+            BoxRefused => "its sample name or unit is too long or has a sign in it that a record can't hold",
+            _ => "the box can't open it",
+        };
+        stuck[path] = (looks, why);
+        if (looks == Patience)
+            log.LogWarning("{Machine}: {File} wasn't recorded: {Reason}", id, Path.GetFileName(path), e.Message);
     }
 }
 
@@ -214,5 +287,18 @@ public sealed class PracticePort : IPortLink
             await Task.Delay(wait, ct);
             yield return line;
         }
+    }
+}
+
+/// <summary>Speaks for the practice incubator: a temperature at the start and then every hour, as a real one would.</summary>
+public sealed class PracticeIncubator(PracticePort port, BoxState box) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stop)
+    {
+        while (!box.Joined) // nothing can be signed before that
+            await Task.Delay(500, stop);
+        using var hour = new PeriodicTimer(TimeSpan.FromHours(1));
+        do port.Send($"IN-01,{(32 + Random.Shared.NextDouble()).ToString("F1", CultureInfo.InvariantCulture)},C");
+        while (await hour.WaitForNextTickAsync(stop));
     }
 }

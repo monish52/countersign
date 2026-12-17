@@ -4,13 +4,13 @@ import { Button } from '../../../ui'
 import { Slider, Station, type StationProps } from '../parts'
 
 /** The pH meter. It sends its own reading once the number stops moving, so there is nothing to save. */
-export function Probe({ id, step, live, act }: StationProps) {
+export function Probe({ id, step, live, act, by }: StationProps) {
   const [real, setReal] = useState(step.typical),
     [busy, setBusy] = useState(false)
   const said = live?.machines.find((m) => m.id === 'PH-01')?.lastText?.split(',')
   const dip = async () => {
     setBusy(true)
-    await act('practice/dip', { sampleId: id, value: real })
+    await act('practice/dip', { sampleId: id, value: real, by })
     await new Promise((r) => setTimeout(r, 2200))
     setBusy(false)
   }

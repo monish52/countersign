@@ -39,8 +39,10 @@ AddFolder("HPLC-01", "hplc", EventTypes.Run, "run");
 AddFolder("LT-01", "leak-tester", EventTypes.File, "report");
 builder.Services.AddSingleton<IMachine>(plateCamera).AddSingleton<IMachine>(displayCamera).AddSingleton(_ => DisplayReader.Load());
 builder.Services.AddHostedService<Sender>();
+var practiceLab = config.GetValue("Practice", false);
+if (practiceLab)
+    builder.Services.AddHostedService(p => new PracticeIncubator(incubator, p.GetRequiredService<BoxState>()));
 
-Looked? looked = null;
 var app = builder.Build();
 app.UseCors();
 app.Use(
@@ -71,10 +73,10 @@ app.MapGet("/box/status", Snapshot);
 app.MapGet("/box/machines", (IEnumerable<IMachine> machines, ScaleWatcher scale) => machines.Select(m => m.View).Prepend(scale.View));
 
 // What the analyst is doing, so the box knows what the next number is for.
-app.MapPost("/box/work", (Work w, Bench bench) => bench.Set(w.SampleId, w.Step, w.Type));
+app.MapPost("/box/work", (Work w, Bench bench) => bench.Set(w.SampleId, w.Step, w.Type, w.By));
 
 // Server-sent events: one long answer the page listens to, so the scale display moves as the scale does.
-app.MapGet("/box/live", async (HttpContext http, BoxState box, ScaleWatcher scale, IEnumerable<IMachine> machines, CancellationToken ct) =>
+app.MapGet("/box/live", async (HttpContext http, BoxState box, Bench bench, ScaleWatcher scale, IEnumerable<IMachine> machines, CancellationToken ct) =>
 {
     http.Response.ContentType = "text/event-stream";
     http.Response.Headers.CacheControl = "no-cache";
@@ -83,7 +85,7 @@ app.MapGet("/box/live", async (HttpContext http, BoxState box, ScaleWatcher scal
         for (var (last, quiet) = ("", 0); !ct.IsCancellationRequested; quiet++)
         {
             // Sent when something changed, and every 10 seconds anyway, so nothing in between decides the line is dead.
-            var now = JsonSerializer.Serialize(Snapshot(box, scale, machines), JsonSerializerOptions.Web);
+            var now = JsonSerializer.Serialize(Snapshot(box, bench, scale, machines), JsonSerializerOptions.Web);
             if (now != last || quiet >= 60)
             {
                 await http.Response.WriteAsync($"data: {now}\n\n", ct);
@@ -105,7 +107,7 @@ app.MapPost("/box/sticker", (Reprint r, BoxState box) => box.Print(r.Seq));
 
 // The made-up hardware. Without "Practice" none of this exists, so nobody can hand the box a reading or a picture, or wipe it.
 // A real camera would be read by the box itself, as the scale is. That part isn't written.
-if (config.GetValue("Practice", false))
+if (practiceLab)
 {
     app.MapPost("/box/photo", (Photo p, BoxState box) =>
     {
@@ -114,32 +116,37 @@ if (config.GetValue("Practice", false))
         return e;
     });
 
-    // A display is read here, shown to the person, and signed only when they say the number is right.
-    // The box keeps what it read, so the page can confirm a number but never send one.
+    // The photo and the number read from it are signed before anyone sees them, so a number nobody likes can't be dropped.
+    // If the camera misread it, the person says "don't use this reading", as with any other.
     app.MapPost("/box/display/look", (Photo p, DisplayReader reader, BoxState box) =>
     {
-        var photo = PhotoStamp.Add(PictureOf(p), Stamp(p.SampleId, box));
-        var read = reader.Read(PictureOf(p));
-        looked = read.Value is { } v ? new(p.SampleId, p.Step, v, p.Unit ?? "", photo) : null;
-        return new { read.Value, read.Confidence };
-    });
-    app.MapPost("/box/display/right", (BoxState box) =>
-    {
-        var l = Interlocked.Exchange(ref looked, null) ?? throw new BoxRefused("Take a photo of the display first.");
-        var e = box.Record(EventTypes.Display, l.SampleId, l.Step, l.Value, l.Unit, l.Photo, "CM-01");
-        displayCamera.Took($"{l.Value.ToString(CultureInfo.InvariantCulture)} {l.Unit}");
-        return e;
+        var picture = PictureOf(p);
+        var read = reader.Read(picture);
+        BoxEvent? e = null;
+        if (read.Value is { } v)
+        {
+            e = box.Record(EventTypes.Display, p.SampleId, p.Step, v, p.Unit, PhotoStamp.Add(picture, Stamp(p.SampleId, box)), "CM-01");
+            displayCamera.Took($"{v.ToString(CultureInfo.InvariantCulture)} {p.Unit}");
+        }
+        return new
+        {
+            Event = e,
+            read.Value,
+            read.Confidence,
+        };
     });
 
     // Each of these makes a practice machine do what a person would do with a real one. The reading then comes back by its own way in.
-    app.MapPost("/box/practice/dip", (Amount a) =>
+    app.MapPost("/box/practice/dip", (Amount a, Bench bench) =>
     {
+        MustHaveBench(a, bench);
         foreach (var off in new[] { 0.9, 0.5, 0.27, 0.12, 0.05, 0.02 })
             meter.Send($"PH-01,{(a.Value + off).ToString("F2", CultureInfo.InvariantCulture)},pH,25.1 C,MOVING", 260);
         meter.Send($"PH-01,{a.Value.ToString("F2", CultureInfo.InvariantCulture)},pH,25.1 C,STEADY", 300);
     });
-    app.MapPost("/box/practice/sample-air", (Amount a) =>
+    app.MapPost("/box/practice/sample-air", (Amount a, Bench bench) =>
     {
+        MustHaveBench(a, bench);
         for (var n = 1; n <= 4; n++)
             sampler.Send($"AS-01,RUNNING,{(a.Value * n / 5).ToString("F0", CultureInfo.InvariantCulture)},L", 350);
         sampler.Send($"AS-01,DONE,{a.Value.ToString("F0", CultureInfo.InvariantCulture)},L", 400);
@@ -154,7 +161,7 @@ if (config.GetValue("Practice", false))
         if (p.Decimals is < 0 or > 4 || p.Unit is not ("mg" or "g") || !(Math.Abs(p.Value) <= 1_000_000))
             throw new BoxRefused("No scale shows a weight like that.");
         scale.WorkingOn(p.SampleId, p.Step, p.ByItself);
-        practice.Put(p.Value, p.Unit, p.Decimals);
+        practice.Put(p.Value, p.Unit, p.Decimals, afterEmpty: scale.ClearFirst);
     });
     app.MapPost("/box/run", (Run r, BoxState box) => box.RecordAndPrint(EventTypes.Run, r.SampleId, r.Step, Math.Round(r.Value, 1), "%", "HPLC-01"));
     app.MapPost("/box/printer", (Switch s, BoxState box) =>
@@ -214,12 +221,20 @@ void WriteResults(string folder, string name, string title, Amount a, string uni
     );
 }
 
+// These machines send only a number, so it would be signed for whichever test has the bench.
+static void MustHaveBench(Amount a, Bench bench)
+{
+    if (!bench.IsHeldBy(a.By, a.SampleId))
+        throw new BoxRefused("Another test is using the bench. Take it back first.");
+}
+
 static byte[] PictureOf(Photo p) =>
     p.Image is { Length: > 0 } image ? Convert.FromBase64String(image[(image.IndexOf(',') + 1)..]) : throw new BoxRefused("The camera sent no picture.");
 
 static string Stamp(string sampleId, BoxState box) => $"{sampleId}  {DateTime.Now:yyyy-MM-dd HH:mm:ss}  {box.BoxId}";
 
-static object Snapshot(BoxState box, ScaleWatcher scale, IEnumerable<IMachine> machines)
+// The hosted demo shows this without a sign-in, so it says which page has the bench, and never which sample.
+static object Snapshot(BoxState box, Bench bench, ScaleWatcher scale, IEnumerable<IMachine> machines)
 {
     var (line, text) = scale.Reading;
     return new
@@ -232,6 +247,7 @@ static object Snapshot(BoxState box, ScaleWatcher scale, IEnumerable<IMachine> m
         lastSeq = box.LastSeq,
         problem = box.Problem,
         printer = box.PrinterOn,
+        bench = bench.By,
         scale = new
         {
             value = line.Value,
@@ -239,6 +255,7 @@ static object Snapshot(BoxState box, ScaleWatcher scale, IEnumerable<IMachine> m
             unit = line.Unit,
             text,
             real = scale.IsReal,
+            clearFirst = scale.ClearFirst,
         },
         machines = machines.Select(m => m.View),
     };
@@ -246,15 +263,14 @@ static object Snapshot(BoxState box, ScaleWatcher scale, IEnumerable<IMachine> m
 
 namespace Countersign.Box
 {
+    /// <param name="SampleId">Empty when the page leaves its test.</param>
     /// <param name="Type">The kind of reading this step waits for.</param>
     /// <param name="Place">The code on the door or the machine, scanned together with the plate.</param>
-    public sealed record Work(string SampleId, string Step, string? Type = null, string? Place = null, bool ByItself = false);
+    /// <param name="By">A random word the page picked for itself, so two open pages can be told apart.</param>
+    public sealed record Work(string? SampleId, string? Step, string? Type = null, string? Place = null, bool ByItself = false, string? By = null);
 
     /// <summary>What a practice machine should give.</summary>
-    public sealed record Amount(string SampleId, double Value);
-
-    /// <summary>What was read from a display, until a person says it is right.</summary>
-    public sealed record Looked(string SampleId, string Step, double Value, string Unit, byte[] Photo);
+    public sealed record Amount(string SampleId, double Value, string? By = null);
 
     public sealed record Place(string SampleId, string Step, double Value, string Unit, int Decimals, bool ByItself = false);
 

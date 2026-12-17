@@ -71,7 +71,11 @@ public sealed class Intake(Db db, Live live)
                 Save(c, e, Clock.Now());
                 (box.LastSeq, box.LastHash) = (e.Seq, e.Hash);
                 if (e.SampleId is null || c.QueryFirstOrDefault<SampleRow>("SELECT * FROM samples WHERE id = @SampleId", e) is not { } sample)
+                {
+                    if (Report.IsReading(e))
+                        Audit.Add(c, box.Name, "Reading with no test", box.Id, $"Record {e.Seq} belongs to no test. {Report.NameGiven(e)}".TrimEnd());
                     continue;
+                }
                 samples.Add(e.SampleId);
                 if (sample.SignedOff)
                     Comparison.RaiseLate(c, sample, e, Clock.Now());

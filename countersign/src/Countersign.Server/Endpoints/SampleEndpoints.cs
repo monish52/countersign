@@ -39,7 +39,7 @@ public static class SampleEndpoints
         api.MapPut("/samples/{id}/typed/{step}", (string id, string step, Number r, ClaimsPrincipal me, Readings readings) =>
             readings.TypeIn(id, step, r.Value, me.Me())
         );
-        api.MapPost("/samples/{id}/finish", (string id, Pin r, ClaimsPrincipal me, Readings readings) => readings.Finish(id, r.Code, me.Me()));
+        api.MapPost("/samples/{id}/finish", (string id, Finished r, ClaimsPrincipal me, Readings readings) => readings.Finish(id, r.Code, r.Seen, me.Me()));
         api.MapPut("/samples/{id}/paper", (string id, SwitchBox r, ClaimsPrincipal me, Readings readings) => readings.KeepOnPaper(id, r.On, me.Me()));
 
         api.MapPost("/samples/{id}/draw-sheet", (string id, DrawSheet r, Db db) => Draw(db, id, r));

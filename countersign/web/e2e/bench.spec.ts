@@ -42,13 +42,13 @@ test('leak test: a failed test is kept after the next file replaces it', async (
   await expect(page.getByText('There is something to decide first.')).toBeVisible()
 })
 
-test('water purity: the camera reads the display and a person confirms it', async ({ page }) => {
+test('water purity: the camera reads the display and a person checks it', async ({ page }) => {
   await startTest(page, 'Water purity')
   await page.getByRole('button', { name: 'Scan the label' }).click()
   await slide(page, 'What the meter shows', 0.97)
   await page.getByRole('button', { name: 'Photograph it' }).click()
   await expect(page.getByText('It reads 0.97. Is that right?')).toBeVisible()
-  await page.getByRole('button', { name: 'Yes, record it' }).click()
+  await page.getByRole('button', { name: 'Yes', exact: true }).click()
   await expect(page.locator('[data-result]')).toHaveText('0.97')
   await signAndSend(page)
 })

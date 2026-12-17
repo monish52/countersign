@@ -31,6 +31,7 @@ public sealed class BoxState
     List<BoxEvent> outbox = [];
     Dictionary<string, byte[]> photos = [];
     Dictionary<long, Printable> printable = [];
+    HashSet<(string? Machine, string? Sha)> signed = []; // the photos and files signed since the start, or still waiting then
     ECDsa? key;
     BoxLog? chain;
     long lastSent;
@@ -108,6 +109,7 @@ public sealed class BoxState
                 outbox = memory?.Events ?? [];
                 photos = (memory?.Photos ?? []).DistinctBy(p => p.Sha).ToDictionary(p => p.Sha, p => p.Bytes);
                 printable = (stickers ?? []).ToDictionary(p => p.Seq);
+                signed = [.. outbox.Where(e => e.PhotoSha is not null).Select(e => (e.Machine, e.PhotoSha))];
                 chain = new(BoxId, fresh, seq, hash);
             }
             Problem = null;
@@ -186,14 +188,24 @@ public sealed class BoxState
             }
             outbox.Add(e);
             if (photo is not null)
+            {
                 photos[sha!] = photo;
+                signed.Add((machine, sha));
+            }
             Save(); // on disk before anyone is told it worked, so a power cut can't lose it
             return e;
         }
     }
 
+    /// <summary>Whether this machine's file is already in a record. After a power cut, the record can be there and the machine's own list not.</summary>
+    public bool HasSigned(string machine, string sha)
+    {
+        lock (gate)
+            return signed.Contains((machine, sha));
+    }
+
     /// <summary>Records a reading and, when the printer is on, prints its sticker.</summary>
-    public List<BoxEvent> RecordAndPrint(string type, string sampleId, string step, double value, string unit, string? machine = null)
+    public List<BoxEvent> RecordAndPrint(string type, string? sampleId, string? step, double value, string unit, string? machine = null)
     {
         lock (gate)
         {

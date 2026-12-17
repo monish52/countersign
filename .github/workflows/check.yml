@@ -32,3 +32,25 @@ jobs:
       - run: npm test
         if: matrix.product == 'countersign'
         working-directory: countersign/web
+
+  # Uses Countersign the way a person would, in a real browser.
+  screens:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: countersign/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: docker compose up -d --build db countersign
+        working-directory: .
+      - run: npm ci && npx playwright install --with-deps chromium
+      - run: timeout 180 sh -c 'until curl -sf localhost:5200/api/people; do sleep 2; done'
+      - run: npm run e2e
+        env:
+          CI: true
+      - run: docker compose logs countersign
+        if: failure()
+        working-directory: .

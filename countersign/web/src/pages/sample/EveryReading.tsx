@@ -36,9 +36,14 @@ export function EveryReading({ d, step, flagged }: { d: SampleFull; step?: strin
           const why = e && d.direct!.notUsed.find((n) => n.boxId === e.boxId && n.seq === e.seq)
           const isScan = e?.type === 'scan' || e?.type === 'plate_label'
           const counts = e && used.has(refOf(e))
-          const superseded = t && d.direct!.used.some((r) => d.events.some((x) => refOf(x) === r && x.step === t.step))
+          // Only the last number typed for a step can count, and only while no machine gave one.
+          const superseded =
+            t &&
+            (d.direct!.used.some((r) => d.events.some((x) => refOf(x) === r && x.step === t.step)) ||
+              d.direct!.typed.findLast((x) => x.step === t.step) !== t)
+          const late = e && d.direct!.late.includes(refOf(e))
           return (
-            <li key={e ? refOf(e) : `typed-${at}`} data-guide={!isScan && !why && !counts && !(t && !superseded) ? 'left-out' : undefined}>
+            <li key={e ? refOf(e) : `typed-${at}`} data-guide={!isScan && !t && !why && !counts && !late ? 'left-out' : undefined}>
               {newDay && <p className="bg-bench px-5 py-1.5 text-[13px] font-medium text-soft">{when(at).replace(/ \d\d:\d\d$/, '')}</p>}
               <div
                 className={`flex flex-wrap items-center gap-x-5 gap-y-1.5 px-5 py-3.5 ${e && flagged?.has(refOf(e)) ? 'bg-bad-bg/50' : ''}`}
@@ -77,9 +82,11 @@ export function EveryReading({ d, step, flagged }: { d: SampleFull; step?: strin
                 <span className="flex flex-wrap gap-1.5">
                   {!isScan && (t ? <Tag look="warn">Typed by hand</Tag> : <Tag look="plain">{cameHow(e!)}</Tag>)}
                   {!isScan &&
-                    (why ? (
+                    (late ? (
+                      <Tag look="bad">Came after signing</Tag>
+                    ) : why || (t && superseded) ? (
                       <Tag look="warn">Not used</Tag>
-                    ) : counts || (t && !superseded) ? (
+                    ) : counts || t ? (
                       <Tag look="ok">Used</Tag>
                     ) : (
                       <Tag look="bad">No reason given</Tag>

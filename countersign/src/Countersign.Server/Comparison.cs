@@ -116,7 +116,7 @@ public static class Comparison
     static void Save(NpgsqlConnection c, string sampleId, List<Finding> found, long at, Func<FindingRow, bool> mayWithdraw)
     {
         var existing = c.Query<FindingRow>("SELECT * FROM findings WHERE sampleId = @sampleId", new { sampleId }).ToDictionary(f => f.Identity);
-        var now = found.ToDictionary(f => $"{f.Rule}:{f.Field}:{f.Step}:{f.Paper ?? (f.Events.Length == 0 ? f.Device : null)}:{string.Join(',', f.Events)}");
+        var now = found.DistinctBy(IdentityOf).ToDictionary(IdentityOf);
         foreach (var (identity, f) in now)
         {
             var row = new
@@ -166,7 +166,7 @@ public static class Comparison
         {
             // Kept, not deleted: in a lab, "there was a question here" is part of the record.
             c.Execute("UPDATE findings SET status = 'withdrawn' WHERE id = @Id", new { f.Id });
-            Audit.Add(c, "Countersign", "Problem withdrawn", sampleId, $"{f.Title}. The newest sheet and the machine records agree on this.", at);
+            Audit.Add(c, "Countersign", "Problem withdrawn", sampleId, $"{f.Title}. What was recorded since then explains it.", at);
         }
     }
 
@@ -346,6 +346,9 @@ public static class Comparison
                     .Select(Checker.Number)
                     .OfType<double>(),
             ];
+
+    /// <summary>The same problem found again has the same identity, so it isn't raised twice.</summary>
+    static string IdentityOf(Finding f) => $"{f.Rule}:{f.Field}:{f.Step}:{f.Paper ?? (f.Events.Length == 0 ? f.Device : null)}:{string.Join(',', f.Events)}";
 
     /// <summary>What the audit trail says about a new problem. A typed number is never called a machine's.</summary>
     static string Raised(Finding f)

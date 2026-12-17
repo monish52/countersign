@@ -1,5 +1,6 @@
 import { Camera } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import type { BoxEvent } from '../../../api'
 import { Button, useToast } from '../../../ui'
 import { Slider, Station, type StationProps } from '../parts'
 
@@ -30,11 +31,21 @@ async function draw(c: HTMLCanvasElement, number: string, unit: string) {
   g.fillText('Conductivity meter', 120, 410)
 }
 
-/** A meter with no way out. The camera reads its display, and nothing is recorded until a person says the number is right. */
-export function Display({ id, step, act, raw }: StationProps) {
+/**
+ * A meter with no way out. The camera reads its display and the box signs the number at once, so a number somebody didn't like
+ * can't vanish. If the camera misread it, the person says so, and the reading stays with that reason.
+ */
+export function Display({
+  id,
+  step,
+  raw,
+  arrived,
+  onWrong,
+  onRight,
+}: StationProps & { arrived: (e: BoxEvent) => boolean; onWrong: (e: BoxEvent) => Promise<boolean>; onRight: () => void }) {
   const [value, setValue] = useState(step.typical),
     [busy, setBusy] = useState(false),
-    [read, setRead] = useState<{ value?: number; confidence: number } | null>(null)
+    [read, setRead] = useState<{ event: BoxEvent | null; value?: number } | null>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const say = useToast()
   useEffect(() => {
@@ -44,44 +55,40 @@ export function Display({ id, step, act, raw }: StationProps) {
     setBusy(true)
     try {
       const image = canvas.current!.toDataURL('image/jpeg', 0.92)
-      setRead(await raw<{ value?: number; confidence: number }>('display/look', { sampleId: id, step: step.key, unit: step.unit, image }))
+      setRead(await raw('display/look', { sampleId: id, step: step.key, unit: step.unit, image }))
     } catch (e) {
       say((e as Error).message, true)
     } finally {
       setBusy(false)
     }
   }
-  const right = async () => {
+  const wrong = async () => {
     setBusy(true)
-    await act('display/right')
-    setRead(null)
+    if (await onWrong(read!.event!)) setRead(null)
     setBusy(false)
   }
+  const here = read?.event && arrived(read.event)
   return (
     <Station
       title={step.label}
       help={step.help}
       controls={
-        read ? (
+        read?.event ? (
           <div className="flex flex-wrap items-center gap-3">
-            {read.value === undefined || read.value === null ? (
-              <p className="text-bad">The camera couldn't read it.</p>
-            ) : (
-              <p className="text-lg">
-                It reads <b className="font-mono font-medium">{read.value.toFixed(2)}</b>. Is that right?
-              </p>
-            )}
-            <Button look="plain" onClick={() => setRead(null)}>
-              No, take it again
+            <p className="text-lg">
+              It reads <b className="font-mono font-medium">{read.value!.toFixed(2)}</b>. Is that right?
+            </p>
+            <Button look="plain" onClick={wrong} busy={busy} disabled={!here}>
+              No, the camera misread it
             </Button>
-            {read.value !== undefined && read.value !== null && (
-              <Button onClick={right} busy={busy}>
-                Yes, record it
-              </Button>
-            )}
+            <Button onClick={onRight} disabled={!here}>
+              Yes
+            </Button>
+            {!here && <p className="w-full text-sm text-soft">Recorded. Waiting for the box to send it.</p>}
           </div>
         ) : (
           <>
+            {read && <p className="text-bad">The camera couldn't read it. Try again.</p>}
             <Slider
               label="What the meter shows"
               min={0.2}

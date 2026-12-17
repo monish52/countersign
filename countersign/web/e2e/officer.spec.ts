@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test'
-import { signAndSend, signIn, startTest } from './helpers'
+import { expect, type Page, test } from '@playwright/test'
+import { signAndSend, signIn, slide, startTest } from './helpers'
 
 // The quality officer's side, and the faults that were once reported on it.
 
@@ -46,21 +46,26 @@ test('the dashboard agrees with the list of tests', async ({ page }) => {
   const samples = (await get('/samples')) as { status: string }[]
   await page.goto('/')
   const section = page.locator('section', { has: page.getByRole('heading', { name: 'Where every test is' }) })
-  const shown = (await section.getByRole('link').allInnerTexts()).map((t) => Number(t.match(/\d+/)![0]))
-  expect(shown.reduce((a, b) => a + b, 0)).toBe(samples.length)
+  const shown = async () => (await section.getByRole('link').allInnerTexts()).reduce((sum, t) => sum + Number(t.match(/\d+/)?.[0] ?? 0), 0)
+  await expect.poll(shown).toBe(samples.length)
 })
+
+/** Signs in as the analyst, dips the probe once for each number, and leaves the page open. */
+async function acidity(page: Page, ...values: number[]) {
+  const id = await startTest(page, 'Acidity')
+  await page.getByRole('button', { name: 'Scan the label' }).click()
+  for (const [i, v] of values.entries()) {
+    if (i > 0) await page.getByRole('listitem').getByRole('button', { name: 'Dip the probe' }).click() // back to a step already done
+    await slide(page, 'How acidic the syrup is', v)
+    await page.getByRole('button', { name: 'Dip the probe', exact: true }).last().click() // the first is the step in the list
+    await expect(page.locator('[data-result]')).toHaveText(v.toFixed(2))
+  }
+  return id
+}
 
 test('a left-out reading reaches the officer, who sees it, confirms it and signs', async ({ page }) => {
   await signIn(page, 'Meera')
-  const id = await startTest(page, 'Acidity test')
-  await page.getByRole('button', { name: /Scan/ }).first().click()
-  for (const _ of [1, 2]) {
-    await page
-      .getByRole('button', { name: /Dip|probe/i })
-      .first()
-      .click()
-    await page.waitForTimeout(2500)
-  }
+  const id = await acidity(page, 5.31, 5.02)
   await signAndSend(page)
   await signIn(page, 'Farah')
   await page.goto(`/samples/${id}`)
@@ -70,27 +75,98 @@ test('a left-out reading reaches the officer, who sees it, confirms it and signs
   await page.getByRole('button', { name: "It's a real problem" }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('textbox').first().fill('Asked the analyst. The probe was not rinsed.')
-  await dialog.getByLabel(/PIN/).fill('1234')
-  await dialog.getByRole('button', { name: /Sign|Confirm/ }).click()
+  await dialog.getByLabel('Your PIN').fill('1234')
+  await dialog.getByRole('button').last().click()
+  await expect(dialog).toBeHidden()
   await page.goto(`/samples/${id}`)
-  await expect(page.getByRole('button', { name: 'Approve and sign' })).toBeVisible()
+  await page.getByRole('button', { name: 'Approve and sign' }).click()
+  await dialog.getByRole('textbox').first().fill('The second reading is right.')
+  await dialog.getByLabel('Your PIN').fill('1234')
+  await dialog.getByRole('button', { name: 'Sign approval' }).click()
+  await expect(page.getByText(/approved this/)).toBeVisible()
+})
+
+test('a display reading somebody turns down stays in the record', async ({ page }) => {
+  await signIn(page, 'Meera')
+  const id = await startTest(page, 'Water purity')
+  await page.getByRole('button', { name: 'Scan the label' }).click()
+  await slide(page, 'What the meter shows', 1.85)
+  await page.getByRole('button', { name: 'Photograph it' }).click()
+  await page.getByRole('button', { name: 'No, the camera misread it' }).click()
+  await expect(page.getByText('Not used: The camera misread it')).toBeVisible()
+  await slide(page, 'What the meter shows', 0.9)
+  await page.getByRole('button', { name: 'Photograph it' }).click()
+  await page.getByRole('button', { name: 'Yes', exact: true }).click()
+  await signAndSend(page)
+  await signIn(page, 'Farah')
+  await page.goto(`/samples/${id}`)
+  await expect(page.getByText('1.85 uS/cm', { exact: true })).toBeVisible()
+  await expect(page.getByText('The reading that was left out would have failed', { exact: true })).toBeVisible()
+})
+
+test('a reading that arrives after signing does not replace the signed number', async ({ page }) => {
+  await signIn(page, 'Meera')
+  const id = await startTest(page, 'Acidity')
+  await page.getByRole('button', { name: 'Scan the label' }).click()
+  await expect(page.getByRole('heading', { name: 'Dip the probe' })).toBeVisible()
+  await page.getByRole('button', { name: 'Pull the network cable' }).click()
+  await page.getByRole('button', { name: 'Dip the probe', exact: true }).click()
+  await page.waitForTimeout(2500)
+  await page.getByRole('button', { name: 'Type the number instead' }).click()
+  await page.getByLabel('What does it say, in pH?').fill('4.80')
+  await page.getByRole('button', { name: 'Use this number' }).click()
+  await signAndSend(page)
+  await page.getByRole('button', { name: 'Plug it back in' }).click()
+  await page.goto(`/samples/${id}`)
+  await expect(page.getByText('Came after signing')).toBeVisible()
+  await expect(page.getByText('4.80').first()).toBeVisible()
+  await expect(page.getByText('This number was typed by hand', { exact: true })).toBeVisible()
+})
+
+test('two people at two screens: the box says whose turn it is', async ({ page, browser }) => {
+  await signIn(page, 'Meera')
+  await startTest(page, 'Acidity')
+  await page.getByRole('button', { name: 'Scan the label' }).click()
+  await expect(page.getByRole('heading', { name: 'Dip the probe' })).toBeVisible()
+  await page.waitForTimeout(1500)
+  const other = await browser.newPage()
+  await signIn(other, 'Joseph')
+  await startTest(other, 'Acidity')
+  await expect(page.getByText('Another test has the bench now')).toBeVisible()
+  await page.getByRole('button', { name: 'Use the bench for this test' }).click()
+  await expect(page.getByText('Another test has the bench now')).toBeHidden()
+  await other.close()
+  await page.getByRole('button', { name: 'Dip the probe', exact: true }).click()
+  await expect(page.locator('[data-result]')).toBeVisible()
+})
+
+test('a trial run under a made-up name is on the dashboard', async ({ page }) => {
+  await signIn(page, 'Farah')
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Readings that belong to no test' })).toBeVisible()
+  await expect(page.getByText('It was called TRIAL-1')).toBeVisible()
 })
 
 test('somebody else can open a test but not add to it', async ({ page }) => {
   await signIn(page, 'Meera')
-  const id = await startTest(page, 'Acidity test')
+  const id = await startTest(page, 'Acidity')
   await signIn(page, 'Joseph')
   await page.goto(`/bench/${id}`)
+  await expect(page.getByRole('button', { name: 'Scan the label' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Continue as Meera N' }).click()
-  await expect(page.getByRole('button', { name: /Scan/ }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Scan the label' })).toBeVisible()
 })
 
 test('a changed record is found when the signatures are checked', async ({ page }) => {
   test.skip(!!process.env.E2E_URL?.startsWith('https'), 'this one leaves a broken record behind, so it never runs on the live site')
   await signIn(page, 'Farah')
   await page.goto('/boxes')
-  await page.getByRole('button', { name: 'Tamper' }).first().click()
-  await page.getByRole('dialog').getByRole('button').last().click()
-  await page.getByRole('button', { name: 'Check every signature' }).first().click()
-  await expect(page.getByRole('status')).toContainText(/changed|broken|problem/i)
+  const card = page.locator('section', { has: page.getByRole('heading', { name: 'Bench 1' }) })
+  await card.getByRole('button', { name: 'Check every signature' }).click()
+  await expect(card.getByRole('status')).toHaveAttribute('data-good', 'true')
+  await card.getByRole('button', { name: 'Tamper' }).first().click()
+  await page.getByLabel('Make it say').fill('1.2345')
+  await page.getByRole('button', { name: 'Change it' }).click()
+  await card.getByRole('button', { name: 'Check every signature' }).click()
+  await expect(card.getByRole('status')).toHaveAttribute('data-good', 'false')
 })

@@ -38,7 +38,7 @@ This is a demo of an idea we tested and dropped. **In production we would do all
 | Keys inside the devices | Every key sits in one file beside the database. So it catches edits, not someone who has both | A chip in each fridge and box |
 | Medical rules | Simple limits from our research | Rules set by doctors, and a licence |
 | Postgres, and saving only what changed | The whole network goes into one SQLite file each second. Fine for five made-up sites, and the free host starts it again whenever it wakes | Postgres, as Countersign has, with tables for bags, trips and requests |
-| Browser tests, alerts, automatic releases | One laptop | The same as Countersign's notes |
+| Browser tests, alerts, automatic releases | One laptop | Browser tests like Countersign's. The rest is in [its notes](../countersign/ENGINEERING.md) |
 
 ## Choices a reviewer may question
 

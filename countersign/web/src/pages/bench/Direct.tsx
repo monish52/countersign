@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { type BoxEvent, type BoxLive, queries, refOf, type SampleFull, send, type Step } from '../../api'
-import { useToast } from '../../ui'
+import { Button, useToast } from '../../ui'
 import { Finish, Sent } from './Finish'
 import type { Act, Raw } from './parts'
 import { ReadingList } from './Readings'
@@ -42,14 +42,33 @@ export function Direct({ d, live, act, raw }: { d: SampleFull; live: BoxLive | n
     before.current = { at: current?.key, count }
     if (!arrived) return
     setAt(current!.key)
+    if (current!.eventType === 'display') return // the person says first whether the camera read it right
     const t = setTimeout(() => setAt(first), 1300)
     return () => clearTimeout(t)
   }, [current?.key, count, first]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // One box serves every screen, so it has to know whose turn it is. This page picks a word for itself, and the box repeats it.
+  const [by] = useState(() => Math.random().toString(36).slice(2, 12))
+  const [held, setHeld] = useState(false)
   // Tells the box what the next number is for. Without this a reading would arrive with no step.
+  const take = async () => {
+    if (!current || finished) return
+    await act('work', { sampleId: id, step: current.key, type: current.eventType, by })
+    setTimeout(() => setHeld(true), 1000) // by then the box has repeated the word
+  }
+  useEffect(() => void take(), [current?.key, finished]) // eslint-disable-line react-hooks/exhaustive-deps
+  const taken = held && !finished && !!live?.bench && live.bench !== by
+  // A box that was started again has forgotten everything, so it is told again.
+  const forgot = !!live && !live.bench
   useEffect(() => {
-    if (current && !finished) act('work', { sampleId: id, step: current.key, type: current.eventType })
-  }, [current?.key, finished]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (forgot) void take()
+  }, [forgot]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Once the test is signed or this page is closed, a reading must not land on it any more.
+  useEffect(() => {
+    const free = () => void act('work', { sampleId: null, step: null, by })
+    if (finished) free()
+    return free
+  }, [finished]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const change = async (method: 'PUT' | 'DELETE', path: string, body?: unknown) => {
     try {
@@ -62,12 +81,21 @@ export function Direct({ d, live, act, raw }: { d: SampleFull; live: BoxLive | n
     }
   }
   const doNotUse = (e: BoxEvent, reason: string) => change('PUT', `readings/${e.boxId}/${e.seq}/not-used`, { reason })
-  const station = { id, act, raw, live }
+  const station = { id, act, raw, live, by }
 
   const warmSince = d.events.findLast((e) => e.step === d.method.warming?.from)?.at
 
   return (
     <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
+      {taken && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-warn-bg px-4 py-3 text-warn lg:col-span-2"
+        >
+          <p>Another test has the bench now, so a reading would go there.</p>
+          <Button onClick={take}>Use the bench for this test</Button>
+        </div>
+      )}
       <ol className="space-y-2">
         {d.method.steps.map((s, i) => {
           const here = !finished && s.key === current?.key
@@ -129,7 +157,15 @@ export function Direct({ d, live, act, raw }: { d: SampleFull; live: BoxLive | n
               {current.eventType === 'scan' && !d.method.warming && <Scanner id={id} act={act} step={current} next={stay} />}
               {current.eventType === 'weight' && <Scale {...station} step={current} next={stay} byItself />}
               {current.eventType === 'value' && <Probe {...station} step={current} />}
-              {current.eventType === 'display' && <Display {...station} step={current} />}
+              {current.eventType === 'display' && (
+                <Display
+                  {...station}
+                  step={current}
+                  arrived={(e) => d.events.some((x) => refOf(x) === refOf(e))}
+                  onWrong={(e) => doNotUse(e, 'The camera misread it')}
+                  onRight={() => setAt(first)}
+                />
+              )}
               {current.eventType === 'file' && <LeakTester {...station} step={current} limit={d.method.limit} />}
               {current.eventType === 'run' &&
                 (d.method.warming ? <Sampler {...station} step={current} /> : <Hplc {...station} step={current} method={d.method} />)}

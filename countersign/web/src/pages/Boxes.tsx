@@ -197,6 +197,7 @@ function BoxCard({ box: b, admin }: { box: BenchBox; admin: boolean }) {
             {result && (
               <motion.div
                 role="status"
+                data-good={good}
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 className={`mt-4 rounded-xl px-4 py-3 ${good ? 'bg-ok-bg text-[#0c5941]' : 'bg-bad-bg text-[#8f1d17]'}`}

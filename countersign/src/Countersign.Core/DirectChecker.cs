@@ -6,8 +6,9 @@ namespace Countersign.Core;
 public sealed record SetAside(RecordRef Reading, string Reason, string By);
 
 /// <summary>A number a person typed, because no machine could give it.</summary>
-public sealed record TypedIn(string Step, double Value, string By);
+public sealed record TypedIn(string Step, double Value, string By, long At);
 
+/// <param name="Late">Readings that only arrived after the analyst signed. They can't change what was signed.</param>
 public sealed record DirectInput(
     string SampleId,
     TestMethod Method,
@@ -15,7 +16,8 @@ public sealed record DirectInput(
     IReadOnlyList<SetAside> NotUsed,
     IReadOnlyList<TypedIn> Typed,
     Func<long, DateTime> ToLocal,
-    IReadOnlyList<BoxEvent>? Temperatures = null
+    IReadOnlyList<BoxEvent>? Temperatures = null,
+    IReadOnlySet<RecordRef>? Late = null
 );
 
 /// <param name="Used">The reading that counts, for each step that has one.</param>
@@ -30,6 +32,7 @@ public sealed class DirectChecker
 {
     readonly DirectInput input;
     readonly TestMethod method;
+    readonly List<BoxEvent> events; // without the late ones
     readonly Dictionary<RecordRef, SetAside> notUsed;
     readonly Dictionary<string, BoxEvent> used = [];
     readonly List<Finding> found = [];
@@ -40,6 +43,7 @@ public sealed class DirectChecker
     {
         this.input = input;
         method = input.Method;
+        events = [.. input.Events.Where(e => !IsLate(e))];
         notUsed = input.NotUsed.GroupBy(x => x.Reading).ToDictionary(g => g.Key, g => g.Last());
     }
 
@@ -58,21 +62,26 @@ public sealed class DirectChecker
             CheckPhoto(step);
         }
         CheckUnplaced();
+        CheckLate();
+        CheckOrder();
         CheckWarming();
-        CheckResult(result);
         var missing = method.Steps.Where(s => !NotAReading(s) && !used.ContainsKey(s.Key) && TypedFor(s) is null).ToList();
+        CheckResult(result, missing.Count == 0);
         return new(result, used, missing, [.. found.OrderBy(f => f.Severity)]);
     }
 
     /// <summary>A scan or a printed label shows that something happened. It gives no number.</summary>
     static bool NotAReading(StepDef step) => step.EventType is EventTypes.Scan or EventTypes.PlateLabel;
 
+    /// <summary>A scan or a label that comes late only fills a gap, so it is taken as it is. A late reading is a different number.</summary>
+    bool IsLate(BoxEvent e) => e.Type is not (EventTypes.Scan or EventTypes.PlateLabel or EventTypes.Label) && input.Late?.Contains(RecordRef.Of(e)) == true;
+
     /// <summary>The readings of one step, oldest first. A weight nobody saved is a reading too: somebody saw it.</summary>
     IEnumerable<BoxEvent> ReadingsOf(StepDef step) =>
-        input.Events.Where(e => e.Step == step.Key && e.Type == step.EventType && !NotAReading(step)).OrderBy(e => e.At).ThenBy(e => e.Seq);
+        events.Where(e => e.Step == step.Key && e.Type == step.EventType && !NotAReading(step)).OrderBy(e => e.At).ThenBy(e => e.Seq);
 
     IEnumerable<BoxEvent> UnsavedOf(StepDef step) =>
-        step.EventType == EventTypes.Weight ? input.Events.Where(e => e.Step == step.Key && e.Type == EventTypes.WeightUnsaved) : [];
+        step.EventType == EventTypes.Weight ? events.Where(e => e.Step == step.Key && e.Type == EventTypes.WeightUnsaved) : [];
 
     TypedIn? TypedFor(StepDef step) => used.ContainsKey(step.Key) ? null : input.Typed.LastOrDefault(t => t.Step == step.Key);
 
@@ -101,7 +110,7 @@ public sealed class DirectChecker
 
     void CheckScan(StepDef step)
     {
-        if (!NotAReading(step) || input.Events.Any(e => e.Type == step.EventType && e.Step == step.Key))
+        if (!NotAReading(step) || events.Any(e => e.Type == step.EventType && e.Step == step.Key))
             return;
         var missing = step.IfMissing
             ?? new(Severity.Major, "The sample was never scanned", "Nothing shows that this sample reached the bench. Ask where it was tested.");
@@ -149,7 +158,8 @@ public sealed class DirectChecker
     void CheckUnplaced()
     {
         string[] notReadings = [EventTypes.Scan, EventTypes.Label, EventTypes.PlateLabel];
-        foreach (var e in input.Events.Where(e => !notReadings.Contains(e.Type) && !method.Steps.Any(s => s.Key == e.Step)))
+        var placed = method.Steps.SelectMany(s => ReadingsOf(s).Concat(UnsavedOf(s))).ToHashSet();
+        foreach (var e in events.Where(e => !notReadings.Contains(e.Type) && !placed.Contains(e)))
         {
             var why = notUsed.GetValueOrDefault(RecordRef.Of(e));
             found.Add(
@@ -162,26 +172,49 @@ public sealed class DirectChecker
                     null,
                     null,
                     null,
-                    $"{e.Value?.ToString("0.####", CultureInfo.InvariantCulture) ?? "A file"} {e.Unit} at {input.ToLocal(e.At):HH:mm}".Trim(),
+                    Plain(e),
                     [RecordRef.Of(e)]
                 )
             );
         }
     }
 
+    /// <summary>The analyst signed without this reading, so it never joins the result by itself. A person has to look at both.</summary>
+    void CheckLate()
+    {
+        foreach (var e in input.Events.Where(IsLate))
+            found.Add(
+                new(
+                    Rules.LateRecord,
+                    Severity.Critical,
+                    Needs.Device,
+                    "A reading arrived after the analyst signed",
+                    $"It says {Plain(e)}. The signed result was worked out without it. Ask why the box could not send it in time.",
+                    null,
+                    method.Steps.Any(s => s.Key == e.Step) ? e.Step : null,
+                    null,
+                    Plain(e),
+                    [RecordRef.Of(e)]
+                )
+            );
+    }
+
+    /// <summary>Every typed number is reported, also one that was typed again or that a machine answered later.</summary>
     void CheckTyped(StepDef step)
     {
-        if (TypedFor(step) is not { } t)
-            return;
-        Add(
-            Rules.TypedByHand,
-            Severity.Major,
-            "This number was typed by hand",
-            $"{t.By} typed it. No machine can confirm it.",
-            step,
-            $"{Number(t.Value, NumberOf(step)?.Decimals ?? 2)} {step.Unit}".Trim(),
-            []
-        );
+        var counts = TypedFor(step);
+        foreach (var t in input.Typed.Where(t => t.Step == step.Key).DistinctBy(t => t.Value))
+            Add(
+                Rules.TypedByHand,
+                Severity.Major,
+                "This number was typed by hand",
+                counts?.Value == t.Value ? $"{t.By} typed it. No machine can confirm it."
+                    : used.TryGetValue(step.Key, out var e) ? $"{t.By} typed it. The machine said {Show(e, step)}, and that is what counts."
+                    : $"{t.By} typed it, and then typed another number. Ask why.",
+                step,
+                $"{Number(t.Value, NumberOf(step)?.Decimals ?? 2)} {step.Unit}".Trim(),
+                []
+            );
     }
 
     void CheckPhoto(StepDef step)
@@ -198,20 +231,16 @@ public sealed class DirectChecker
             );
     }
 
-    /// <summary>Follows a plate through the incubator: in the right order, for long enough, and at the right heat.</summary>
-    void CheckWarming()
+    /// <summary>Each step has to come after the ones before it, or the numbers don't describe one piece of work.</summary>
+    void CheckOrder()
     {
-        if (method.Warming is not { } w || input.Events.LastOrDefault(e => e.Type == EventTypes.Scan && e.Step == w.From) is not { } into)
-            return;
-        var step = method.Step(w.From);
-        // Each step of the journey has to come after the one before it.
-        BoxEvent? last = null;
+        BoxEvent? latest = null;
         foreach (var s in method.Steps)
         {
-            var e = used.GetValueOrDefault(s.Key) ?? input.Events.FirstOrDefault(x => x.Step == s.Key && x.Type == s.EventType);
+            var e = used.GetValueOrDefault(s.Key) ?? events.Where(x => x.Step == s.Key && x.Type == s.EventType && NotAReading(s)).MinBy(x => x.At);
             if (e is null)
                 continue;
-            if (last is not null && e.At < last.At)
+            if (latest is not null && e.At < latest.At && !s.AnyOrder)
                 Add(
                     Rules.WrongOrder,
                     Severity.Major,
@@ -219,24 +248,50 @@ public sealed class DirectChecker
                     $"\"{s.Label}\" came before the step it should follow.",
                     s,
                     $"{input.ToLocal(e.At):d MMM HH:mm}",
-                    [e, last]
+                    [e, latest]
                 );
-            last = e;
+            if (latest is null || e.At > latest.At)
+                latest = e;
         }
-        if (!used.TryGetValue(w.Until, out var end) || end.At <= into.At)
+    }
+
+    /// <summary>Follows a plate through the incubator: for long enough, at the right heat, and watched all the time.</summary>
+    void CheckWarming()
+    {
+        if (method.Warming is not { } w)
             return;
-        var hours = (end.At - into.At) / 3_600_000.0;
+        var (step, until) = (method.Step(w.From), method.Step(w.Until));
+        var counted = used.GetValueOrDefault(w.Until);
+        if ((counted?.At ?? TypedFor(until)?.At) is not { } end)
+            return;
+        var scans = events.Where(e => e.Type == EventTypes.Scan && e.Step == w.From).OrderBy(e => e.At).ToList();
+        // The last scan before the count is when the warming began. One after the count can't have warmed anything.
+        if (scans.LastOrDefault(e => e.At <= end) is not { } into)
+            return;
+        foreach (var after in scans.Where(e => e.At > end))
+            Add(
+                Rules.WrongOrder,
+                Severity.Major,
+                "The plate was scanned into the incubator after it was counted",
+                "Warming it later changes nothing about the count. Ask why it went back.",
+                step,
+                $"{input.ToLocal(after.At):d MMM HH:mm}",
+                [after]
+            );
+        var hours = (end - into.At) / 3_600_000.0;
         if (hours < w.MinHours)
             Add(
                 Rules.CountedTooSoon,
                 Severity.Critical,
                 "The plate was counted too soon",
                 $"It needs {w.MinHours} hours of warmth. Germs that were there may not have shown yet.",
-                method.Step(w.Until),
+                until,
                 $"{hours.ToString("F0", CultureInfo.InvariantCulture)} hours",
-                [into, end]
+                counted is null ? [into] : [into, counted]
             );
-        var heat = (input.Temperatures ?? []).Where(t => t.Value is not null && t.At >= into.At && t.At <= end.At).ToList();
+        var heat = (input.Temperatures ?? []).Where(t => t.Value is not null && t.At >= into.At && t.At <= end).OrderBy(t => t.At).ToList();
+        long[] heard = [into.At, .. heat.Select(t => t.At), end];
+        var silence = heard.Zip(heard.Skip(1), (a, b) => b - a).Max() / 3_600_000.0;
         if (heat.Count == 0)
             Add(
                 Rules.IncubatorNotWatched,
@@ -247,7 +302,17 @@ public sealed class DirectChecker
                 "No temperature",
                 [into]
             );
-        else if (heat.MaxBy(t => Math.Max(w.Low - t.Value!.Value, t.Value.Value - w.High)) is { } worst && (worst.Value < w.Low || worst.Value > w.High))
+        else if (silence > MachineList.Get(MachineList.Incubator).QuietAfterHours)
+            Add(
+                Rules.IncubatorNotWatched,
+                Severity.Major,
+                "The incubator went silent while the plate was inside",
+                "Nobody knows how warm the plate was during that time.",
+                step,
+                $"Silent for {silence.ToString("F0", CultureInfo.InvariantCulture)} hours",
+                [into]
+            );
+        if (heat.MaxBy(t => Math.Max(w.Low - t.Value!.Value, t.Value.Value - w.High)) is { } worst && (worst.Value < w.Low || worst.Value > w.High))
             Add(
                 Rules.IncubatorOutOfRange,
                 Severity.Major,
@@ -259,11 +324,27 @@ public sealed class DirectChecker
             );
     }
 
-    void CheckResult(double? result)
+    void CheckResult(double? result, bool complete)
     {
+        var field = method.Field(method.ResultField);
+        // A photo that can't be counted already has a problem of its own.
+        if (result is null && complete && !found.Exists(f => f.Rule == Rules.PhotoUnclear))
+            found.Add(
+                new(
+                    Rules.NoResult,
+                    Severity.Critical,
+                    Needs.Device,
+                    "The result can't be worked out",
+                    "Every step has a reading, but the numbers don't fit together. Look for a zero, or a machine set to another unit.",
+                    field.Key,
+                    field.Step,
+                    null,
+                    "No result",
+                    [.. used.Values.Select(RecordRef.Of)]
+                )
+            );
         if (result is not { } r || method.InLimit(r))
             return;
-        var field = method.Field(method.ResultField);
         found.Add(
             new(
                 Rules.OutsideLimit,
@@ -284,6 +365,9 @@ public sealed class DirectChecker
         found.Add(new(rule, severity, Needs.Device, title, detail, NumberOf(step)?.Key, step.Key, null, device, [.. events.Select(RecordRef.Of)]));
 
     string Show(BoxEvent e, StepDef step) => e.Value is { } v ? $"{Number(v, NumberOf(step)?.Decimals ?? 2)} {e.Unit}".Trim() : "A photo with no count";
+
+    string Plain(BoxEvent e) =>
+        $"{e.Value?.ToString("0.####", CultureInfo.InvariantCulture) ?? "a reading with no number"} {e.Unit}".Trim() + $" at {input.ToLocal(e.At):HH:mm}";
 
     static string Number(double v, int decimals) => v.ToString("F" + decimals, CultureInfo.InvariantCulture);
 }

@@ -121,6 +121,29 @@ public sealed class PracticeWork(Random rng, long now)
         }
     }
 
+    /// <summary>Somebody tried a tablet under a made-up name first. No test knows about it, and that is why it matters.</summary>
+    public IEnumerable<(string Name, Saw Saw)> Strays()
+    {
+        var at = StartOfDay(now) - 2 * Day + 15 * Hour;
+        yield return (
+            "TRIAL-1",
+            new(
+                EventTypes.Run,
+                at,
+                "run",
+                96.4,
+                "%",
+                Encoding.UTF8.GetBytes(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Test,Strength test\nSample,TRIAL-1\nTime,{Clock.Local(at):yyyy-MM-dd HH:mm:ss}\nResult,96.4,%\n"
+                    )
+                ),
+                "HPLC-01"
+            )
+        );
+    }
+
     DirectPlan Test(TestMethod m, long at, int i, string? trouble)
     {
         var id = $"S-{++number}";

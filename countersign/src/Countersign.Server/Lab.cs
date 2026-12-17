@@ -233,6 +233,15 @@ public sealed class Lab(Db db, ReaderChoice readers, Live live, IConfiguration c
     /// <param name="sheetId">The sheet the person was looking at. If a newer one has come in, nothing is signed.</param>
     public async Task DecideSample(string id, bool approve, string? note, long? sheetId, int? seen, Person by)
     {
+        // Checked again now, in case something changed since it became ready. This is saved on its own: a refusal below undoes
+        // everything in its turn, and the officer would be told to decide a problem that is shown nowhere.
+        var status = db.Write(c =>
+        {
+            Comparison.Run(c, id, Clock.Now());
+            return Store.Sample(c, id).Status;
+        });
+        if (status is "review")
+            await live.Changed("sample", id);
         db.Write(c =>
         {
             var s = Store.Sample(c, id);
@@ -240,8 +249,6 @@ public sealed class Lab(Db db, ReaderChoice readers, Live live, IConfiguration c
                 throw new Stale("This sample is already signed off.");
             if (s.AnalystId == by.Id)
                 throw new NotAllowed("You tested this sample, so someone else has to sign it off.");
-            Comparison.Run(c, id, Clock.Now()); // checked again now, in case records were removed since it became ready
-            s = Store.Sample(c, id);
             if (s.Status != "ready")
                 throw new RuleBroken(s.Status == "review" ? "Decide every open problem first." : "This test isn't finished yet.");
             if (!s.OnPaper && seen != Store.EventsOf(c, id).Count)
@@ -249,7 +256,8 @@ public sealed class Lab(Db db, ReaderChoice readers, Live live, IConfiguration c
             if (s.OnPaper && Store.LatestSheet(c, id)?.Id != sheetId)
                 throw new Stale("A newer sheet was handed in while you were reading. Look at it, then sign.");
             if (approve)
-                foreach (var boxId in Store.EventsOf(c, id).Select(e => e.BoxId).Distinct().ToList())
+                // The incubator may hang on another box than the one that read this plate.
+                foreach (var boxId in Store.EventsOf(c, id).Concat(Readings.Temperatures(c, s)).Select(e => e.BoxId).Distinct().ToList())
                     if (Comparison.BoxProblems(c, boxId).Problems.Count > 0)
                         throw new RuleBroken(
                             $"The log of {boxId} was changed after it was signed. Nothing it recorded can be approved until that is explained."

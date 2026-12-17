@@ -1,20 +1,26 @@
 # Countersign, Relay and Coldpass
 
-Three working products that share one idea: **a signed record of what really happened.**
+**Countersign reads lab machines directly and keeps every reading, including the ones nobody used.**
+
+Labs test every batch of medicine, and people still copy the results by hand. Our box plugs into the machines and records each reading as it happens. A quality officer sees them all and decides.
+
+The first version is for the germ lab of a medicine factory, which checks clean rooms for germs. It is designed around a real case: samples that were logged and counted, and that staff confirmed were never collected. US inspectors described it in [a public letter](https://www.fda.gov/inspections-compliance-enforcement-and-criminal-investigations/warning-letters/reliance-life-sciences-private-limited-730801-08182026) in August 2026.
+
+Relay and Coldpass are two more working products, built on the same signed records.
 
 **Start at the [front page](https://countersign-hazel.vercel.app).** It wakes the live demos while you read.
 
 | Product | What it does | Status | Try it |
 |---|---|---|---|
-| **[Countersign](countersign/README.md)** | Compares handwritten lab sheets with signed records from the bench, and shows a quality officer every place they disagree | **The business. Start here** | [Open](https://countersign-3ydw.onrender.com) |
+| **[Countersign](countersign/README.md)** | A box with plug-in modules reads lab machines through a port, a file or a camera. A reading left out with no reason always goes to the quality officer | **The business. Start here** | [Open](https://countersign-3ydw.onrender.com) |
 | **[Relay](relay/README.md)** | A robot lab that plans ahead and explains its moves | A later stage of the same business | [Open](https://relay-9zh8.onrender.com) |
 | **[Coldpass](coldpass/README.md)** | Shares blood stock between five sites, with proof that each bag stayed cold | An idea we tested and dropped | [Open](https://coldpass.onrender.com) |
 
-**The live demos sleep when nobody is using them,** so the first click can take about a minute.
+The live demos sleep when nobody is using them, so the first click can take about a minute.
 
-**Only the hardware is made up:** the scale, scanner, camera, robot and fridges. So are the people, batches and readings. Each README has a table of what is real.
+In Countersign, every practice PIN is 1234. Press **Guided demo** at the bottom left for a tour of about four minutes.
 
-**In Countersign**, every practice PIN is 1234. Press **Guided demo** at the bottom left for a short tour.
+**Only the hardware is simulated:** the lab machines, scanner, camera, box, robot and fridges. The software, signing, storage and checks are real. The people, batches and readings are made up. No real machine has been connected yet. Each README has a table of what is real.
 
 ## Run it yourself
 
@@ -36,7 +42,7 @@ To work on the code, see the README in each folder.
 | **Database** | Postgres | SQLite, one saved simulation | SQLite, one saved simulation |
 | **Screens** | React, TypeScript | React, TypeScript, three.js | React, TypeScript |
 | **Live updates** | SignalR | SignalR | SignalR |
-| **Tests** | 103, and 4 for the screens | 27 | 31 |
+| **Tests** | 155 for the server and the box, 4 for the screens' code, and [BROWSER TESTS] that use the app in a browser | 27 | 31 |
 
 Relay and Coldpass use Countersign's signing code, so keep the three folders side by side.
 

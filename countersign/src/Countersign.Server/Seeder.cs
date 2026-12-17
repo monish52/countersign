@@ -86,7 +86,8 @@ public sealed class Seeder(Db db, OfflineReader reader, IConfiguration config, I
                 )
             )
             .Concat(direct.SelectMany(p => p.Events.Select(e => (Paper: (Plan?)null, Id: (string?)p.Id, Box: "BOX-01", Saw: e))))
-            .Concat(work.Incubator().Select(e => (Paper: (Plan?)null, Id: (string?)null, Box: "BOX-01", Saw: e)));
+            .Concat(work.Incubator().Select(e => (Paper: (Plan?)null, Id: (string?)null, Box: "BOX-01", Saw: e)))
+            .Concat(work.Strays().Select(x => (Paper: (Plan?)null, Id: (string?)x.Name, Box: "BOX-01", x.Saw)));
         var recordOf = new Dictionary<Saw, RecordRef>(ReferenceEqualityComparer.Instance);
         foreach (var (p, id, box, e) in seen.OrderBy(x => x.Saw.At))
         {
@@ -281,12 +282,11 @@ public sealed class Seeder(Db db, OfflineReader reader, IConfiguration config, I
             {
                 var result = Readings.Check(c, Store.Sample(c, p.Id)).Result;
                 c.Execute(
-                    "UPDATE samples SET finishedBy = @Analyst, finishedAt = @finished, result = @result WHERE id = @Id",
+                    "UPDATE samples SET finishedBy = @Analyst, finishedAt = @finished WHERE id = @Id",
                     new
                     {
                         p.Analyst,
                         finished,
-                        result,
                         p.Id,
                     }
                 );

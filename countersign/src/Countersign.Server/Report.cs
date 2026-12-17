@@ -16,17 +16,52 @@ public sealed class Report(Db db)
         {
             counts = c.Query<StatusCount>("SELECT status, COUNT(*) AS n FROM samples GROUP BY status").ToDictionary(x => x.Status, x => x.N),
             open = c.ExecuteScalar<int>("SELECT COUNT(*) FROM findings WHERE status = 'open'"),
-            critical = c.ExecuteScalar<int>("SELECT COUNT(*) FROM findings WHERE status = 'open' AND severity = 'critical'"),
-            period = Period(30),
+            period = Period(c, 30),
             readings = Readings(c, 30),
             overdue = Overdue(c),
+            strays = Strays(c, 30),
             quiet = Machines(c).Where(m => m.Quiet).ToList(),
             activity = c.Query<AuditRow>("SELECT * FROM audit ORDER BY seq DESC LIMIT 12").ToList(),
         };
     }
 
     /// <summary>The kinds of record that carry a reading. A scan or a label is not one, and the incubator's temperature belongs to no test.</summary>
-    const string IsReading = "type IN ('weight', 'weight_unsaved', 'value', 'run', 'file', 'display', 'photo') AND sampleId IS NOT NULL";
+    static readonly string[] ReadingTypes =
+    [
+        EventTypes.Weight,
+        EventTypes.WeightUnsaved,
+        EventTypes.Value,
+        EventTypes.Run,
+        EventTypes.File,
+        EventTypes.Display,
+        EventTypes.Photo,
+    ];
+
+    public static bool IsReading(BoxEvent e) => ReadingTypes.Contains(e.Type);
+
+    /// <summary>The name a machine gave a reading that fits no test. A trial run often has one.</summary>
+    public static string NameGiven(BoxEvent e) => e.SampleId is null ? "" : $"It was called {e.SampleId}.";
+
+    /// <summary>
+    /// Readings that belong to no test: a trial run under a made-up name, or a machine used while no test was open.
+    /// No officer would ever meet them on a test's page, so they get a list of their own.
+    /// </summary>
+    static List<StrayReading> Strays(NpgsqlConnection c, int days) =>
+        [
+            .. c.Query<StrayReading>(
+                    """
+                    SELECT e.boxId, e.seq, e.at, e.sampleId AS name, e.machine, e.value, e.unit FROM events e
+                    WHERE e.type = ANY(@ReadingTypes) AND e.at >= @from AND NOT EXISTS (SELECT 1 FROM samples s WHERE s.id = e.sampleId)
+                    ORDER BY e.at DESC LIMIT 20
+                    """,
+                    new { ReadingTypes, from = Clock.Now() - days * Day }
+                )
+                .Select(x =>
+                {
+                    x.Machine = x.Machine is null ? "A machine" : MachineList.Get(x.Machine).Name;
+                    return x;
+                }),
+        ];
 
     /// <summary>How each reading got here, and what became of the ones nobody used.</summary>
     public static ReadingCounts Readings(NpgsqlConnection c, int days)
@@ -36,15 +71,15 @@ public sealed class Report(Db db)
         var n = c.QueryFirst<ReadingCounts>(
             $"""
             SELECT
-                (SELECT COUNT(*) FROM events WHERE {IsReading} AND {direct} AND at >= @from AND type NOT IN ('photo', 'display')) AS fromMachine,
-                (SELECT COUNT(*) FROM events WHERE {IsReading} AND {direct} AND at >= @from AND type IN ('photo', 'display')) AS fromPhoto,
+                (SELECT COUNT(*) FROM events WHERE type = ANY(@ReadingTypes) AND {direct} AND at >= @from AND type NOT IN ('photo', 'display')) AS fromMachine,
+                (SELECT COUNT(*) FROM events WHERE type = ANY(@ReadingTypes) AND {direct} AND at >= @from AND type IN ('photo', 'display')) AS fromPhoto,
                 (SELECT COUNT(*) FROM typed WHERE typedAt >= @from) AS typed,
                 (SELECT COUNT(*) FROM marks WHERE setAt >= @from) AS explained,
                 (SELECT COUNT(*) FROM findings f WHERE {direct} AND f.rule IN ('UNREPORTED_REPEAT', 'UNSAVED_WEIGHING') AND f.status <> 'withdrawn'
                     AND f.raisedAt >= @from AND NOT EXISTS (SELECT 1 FROM marks m WHERE m.boxId || ':' || m.seq = f.seqs)) AS unexplained,
                 (SELECT COUNT(*) FROM samples WHERE NOT onPaper AND finishedAt >= @from) AS tests
             """,
-            new { from }
+            new { from, ReadingTypes }
         );
         return n;
     }
@@ -54,13 +89,13 @@ public sealed class Report(Db db)
         [
             .. c.Query<OverduePlate>(
                 """
-                SELECT s.id, s.product, l.at AS labelledAt,
+                SELECT * FROM (SELECT DISTINCT ON (s.id) s.id, s.product, l.at AS labelledAt,
                        EXISTS (SELECT 1 FROM events e WHERE e.sampleId = s.id AND e.step = 'collect') AS collected
                 FROM samples s JOIN events l ON l.sampleId = s.id AND l.type = 'plate_label'
                 WHERE s.finishedAt IS NULL AND s.status IN ('waiting', 'testing')
                   AND ((l.at < @aDayAgo AND NOT EXISTS (SELECT 1 FROM events e WHERE e.sampleId = s.id AND e.step = 'collect'))
                     OR (l.at < @fiveDaysAgo AND NOT EXISTS (SELECT 1 FROM events e WHERE e.sampleId = s.id AND e.type = 'photo')))
-                ORDER BY l.at
+                ORDER BY s.id, l.at) plates ORDER BY labelledAt
                 """,
                 new { aDayAgo = Clock.Now() - Day, fiveDaysAgo = Clock.Now() - 5 * Day }
             ),
@@ -74,8 +109,7 @@ public sealed class Report(Db db)
         [
             .. c.Query<MachineLine>(
                     """
-                    SELECT DISTINCT ON (boxId, machine) machine AS id, boxId, at AS lastAt, type AS lastType, value AS lastValue, unit AS lastUnit,
-                           COUNT(*) OVER (PARTITION BY boxId, machine) AS readings
+                    SELECT DISTINCT ON (boxId, machine) machine AS id, boxId, at AS lastAt, value AS lastValue, unit AS lastUnit
                     FROM events WHERE machine IS NOT NULL ORDER BY boxId, machine, at DESC
                     """
                 )
@@ -92,6 +126,12 @@ public sealed class Report(Db db)
     public object Period(int days)
     {
         using var c = db.Open();
+        return Period(c, days);
+    }
+
+    /// <summary>On the caller's connection: if every request held one and waited for a second, a busy minute would lock them all.</summary>
+    static object Period(NpgsqlConnection c, int days)
+    {
         var from = Clock.Now() - days * Day;
         var sheets = c.Query<SheetLine>(
                 """
@@ -110,7 +150,6 @@ public sealed class Report(Db db)
         var compared = sheets.Where(s => s.Status != "confirm").ToList();
         var provable = compared.Sum(s => Methods.Get(s.MethodId).Fields.Count(f => f.Step is not null));
         var disagree = real.Where(f => f.Needs != "paper" && f.Field is not null).Select(f => (f.SampleId, f.Field)).Distinct().Count();
-        var flagged = real.Select(f => f.SampleId).ToHashSet();
 
         return new
         {
@@ -118,14 +157,11 @@ public sealed class Report(Db db)
             sheets = sheets.Count,
             provable,
             agree = provable - disagree,
-            clean = compared.Count(s => !flagged.Contains(s.SampleId)),
             problems = everywhere.Count,
             confirmed = everywhere.Count(f => f.Status == "confirmed"),
             cleared = everywhere.Count(f => f.Status == "cleared"),
             open = everywhere.Count(f => f.Status == "open"),
             readings = Readings(c, days),
-            paperOnly = real.Count(f => f.Needs == "paper"),
-            needDevice = real.Count(f => f.Needs != "paper"),
             rules = everywhere
                 .GroupBy(f => f.Rule)
                 .Select(g => new
@@ -138,20 +174,6 @@ public sealed class Report(Db db)
                     open = g.Count(f => f.Status == "open"),
                 })
                 .OrderByDescending(x => x.confirmed + x.open + x.cleared)
-                .ToList(),
-            daily = Enumerable
-                .Range(0, days)
-                .Select(i => Clock.Local(Clock.Now() - (days - 1 - i) * Day).Date)
-                .Select(d =>
-                {
-                    var of = sheets.Where(s => Clock.Local(s.At).Date == d).ToList();
-                    return new
-                    {
-                        day = d.ToString("yyyy-MM-dd"),
-                        sheets = of.Count,
-                        flagged = of.Count(s => flagged.Contains(s.SampleId)),
-                    };
-                })
                 .ToList(),
             boxes = c.Query<BoxCount>(
                     "SELECT b.id, b.name, COUNT(e.seq) AS records FROM boxes b LEFT JOIN events e ON e.boxId = b.id AND e.at >= @from GROUP BY b.id",
@@ -188,11 +210,20 @@ public sealed class Report(Db db)
         public string WayIn { get; set; } = "";
         public string What { get; set; } = "";
         public long LastAt { get; set; }
-        public string LastType { get; set; } = "";
         public double? LastValue { get; set; }
         public string? LastUnit { get; set; }
-        public int Readings { get; set; }
         public bool Quiet { get; set; }
+    }
+
+    public sealed class StrayReading
+    {
+        public string BoxId { get; set; } = "";
+        public long Seq { get; set; }
+        public long At { get; set; }
+        public string? Name { get; set; } // what the machine was told it was testing, if anything
+        public string? Machine { get; set; }
+        public double? Value { get; set; }
+        public string? Unit { get; set; }
     }
 
     sealed class StatusCount
@@ -238,12 +269,13 @@ public sealed class Report(Db db)
         [Rules.StickerWrongRow] = "Sticker in the wrong row",
         [Rules.OtherTest] = "Same batch tested under another code",
         [Rules.SheetReplaced] = "Sheet with problems replaced",
-        [Rules.LateRecord] = "Record arrived after sign-off",
+        [Rules.LateRecord] = "Reading arrived after signing",
         [Rules.UnreadableEntry] = "Entry isn't a number or time",
         [Rules.StickerReprinted] = "Sticker printed twice",
         [Rules.StickerLeftOff] = "Sticker not used",
         [Rules.StickerUnsigned] = "Sticker not signed",
         [Rules.TypedByHand] = "Number typed by hand",
+        [Rules.NoResult] = "No result could be worked out",
         [Rules.WrongOrder] = "Steps in the wrong order",
         [Rules.CountedTooSoon] = "Plate counted too soon",
         [Rules.IncubatorOutOfRange] = "Incubator too hot or too cold",

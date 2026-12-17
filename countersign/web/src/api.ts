@@ -48,7 +48,6 @@ export type SampleLine = {
   onPaper: boolean
   finishedBy?: string
   finishedAt?: number
-  result?: number
 }
 export type Box = { x: number; y: number; w: number; h: number }
 export type Entry = {
@@ -110,7 +109,15 @@ export type AuditLine = {
 export type Sheet = { id: number; reader: string; readMs: number; uploadedBy: string; uploadedAt: number; sha: string }
 export type NotUsed = { boxId: string; seq: number; reason: string; setBy: string; setAt: number }
 export type TypedIn = { step: string; value: number; typedBy: string; typedAt: number }
-export type Direct = { result?: number; passes: boolean; used: string[]; missing: string[]; notUsed: NotUsed[]; typed: TypedIn[] }
+export type Direct = {
+  result?: number
+  passes: boolean
+  used: string[]
+  late: string[]
+  missing: string[]
+  notUsed: NotUsed[]
+  typed: TypedIn[]
+}
 export type SampleFull = {
   sample: SampleLine & { decisionNote?: string; analystId: string }
   analyst: string
@@ -145,16 +152,12 @@ export type Period = {
   sheets: number
   provable: number
   agree: number
-  clean: number
   problems: number
   confirmed: number
   cleared: number
   open: number
   readings: ReadingCounts
-  paperOnly: number
-  needDevice: number
   rules: RuleLine[]
-  daily: { day: string; sheets: number; flagged: number }[]
   boxes: { id: string; name: string; records: number }[]
 }
 export type ReadingCounts = {
@@ -173,20 +176,21 @@ export type MachineLine = {
   wayIn: 'port' | 'file' | 'camera'
   what: string
   lastAt: number
-  lastType: string
   lastValue?: number
   lastUnit?: string
-  readings: number
   quiet: boolean
 }
 export type OverduePlate = { id: string; product: string; labelledAt: number; collected: boolean }
+/** A reading that belongs to no test. The name is what the machine was told it was testing. */
+export type StrayReading = { boxId: string; seq: number; at: number; name?: string; machine: string; value?: number; unit?: string }
 export type Overview = {
   counts: Partial<Record<Status, number>>
-  open: number
-  critical: number
   period: Period
   readings: ReadingCounts
+  /** Problems waiting for a decision, for the number beside the menu. */
+  open: number
   overdue: OverduePlate[]
+  strays: StrayReading[]
   quiet: MachineLine[]
   activity: AuditLine[]
 }
@@ -199,11 +203,20 @@ export type BoxLive = {
   lastSeq: number
   problem?: string
   printer?: boolean
-  scale: { value: number; stable: boolean; unit: string; text: string; real: boolean }
+  /** Which page has the bench: a word that page picked for itself. Empty when the box has just started. */
+  bench?: string
+  scale: { value: number; stable: boolean; unit: string; text: string; real: boolean; clearFirst?: boolean }
   machines: MachineView[]
 }
 /** One machine plugged into the box, and the last thing it said. */
-export type MachineView = { id: string; name: string; wayIn: 'port' | 'file' | 'camera'; lastAt?: number; lastText?: string }
+export type MachineView = {
+  id: string
+  name: string
+  wayIn: 'port' | 'file' | 'camera'
+  lastAt?: number
+  lastText?: string
+  problem?: string
+}
 
 const store = {
   get: () => sessionStorage.getItem('token') ?? '',

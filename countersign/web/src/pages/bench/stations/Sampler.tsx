@@ -4,13 +4,13 @@ import { Button } from '../../../ui'
 import { Station, type StationProps } from '../parts'
 
 /** The air sampler. It pulls air over the plate and reports how much, on its own. */
-export function Sampler({ id, step, live, act }: StationProps) {
+export function Sampler({ id, step, live, act, by }: StationProps) {
   const [busy, setBusy] = useState(false)
   const said = live?.machines.find((m) => m.id === 'AS-01')?.lastText?.split(',')
   const litres = busy ? Number(said?.[2] ?? 0) : 0
   const start = async () => {
     setBusy(true)
-    await act('practice/sample-air', { sampleId: id, value: step.typical })
+    await act('practice/sample-air', { sampleId: id, value: step.typical, by })
     await new Promise((r) => setTimeout(r, 2200))
     setBusy(false)
   }

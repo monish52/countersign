@@ -52,7 +52,7 @@ export function Pick() {
 
 /** What is usually tested with each test, so a new one can be added with two clicks. */
 const usual: Record<string, [product: string, batch: string]> = {
-  'air-plate': ['Filling room 2, air plate', 'AIR-NEW'],
+  'air-plate': ['Filling room 2, air plate', 'AIR'],
   leak: ['Filling cabinet 1, glove 4', 'GLOVE-4'],
   acidity: ['Cough syrup 100 ml', 'SY-2612-08'],
   purity: ['Purified water, tap 3', 'WATER-3'],
@@ -83,7 +83,8 @@ export function NewSample({ open, onClose, methods }: { open: boolean; onClose: 
 function What({ methodId, onClose }: { methodId: string; onClose: () => void }) {
   const [usualProduct, usualBatch] = usual[methodId] ?? ['Metformin 500 mg tablets', 'B-2612-31']
   const [product, setProduct] = useState(usualProduct),
-    [batch, setBatch] = useState(usualBatch),
+    // Every visitor gets the same suggestion, so a short ending keeps their batches apart.
+    [batch, setBatch] = useState(() => `${usualBatch}-${Math.floor(100 + Math.random() * 900)}`),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false)
   const go = useNavigate()

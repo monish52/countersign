@@ -72,8 +72,31 @@ export default function Overview() {
               </ul>
             </section>
           )}
+          {d.strays.length > 0 && (
+            <section className="card p-6">
+              <h2 className="text-lg font-semibold">Readings that belong to no test</h2>
+              <p className="max-w-[62ch] text-soft">Somebody used a machine, and no test here knows about it. Ask who it was, and why.</p>
+              <ul className="mt-3 divide-y divide-line">
+                {d.strays.map((x) => (
+                  <li key={`${x.boxId}:${x.seq}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+                    <span>
+                      <span className="font-medium">{x.machine}</span>
+                      <span className="ml-2 text-sm text-soft">{x.name ? `It was called ${x.name}` : 'No test was open'}</span>
+                    </span>
+                    <span className="text-sm text-soft">
+                      <span className="mr-3 font-mono text-[15px] text-ink">
+                        {x.value ?? 'A photo'} {x.unit}
+                      </span>
+                      {when(x.at)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <section className="card p-6">
             <h2 className="mb-1 text-lg font-semibold">Where every test is</h2>
+            <p className="text-soft">All of them, however old.</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {statusOrder
                 .filter((s) => d.counts[s])

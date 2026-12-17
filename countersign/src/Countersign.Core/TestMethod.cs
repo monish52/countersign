@@ -28,6 +28,7 @@ public sealed record FieldDef(
 /// <param name="Typical">A normal value, used only to set up the practice bench.</param>
 /// <param name="Machine">What gives the reading, in words.</param>
 /// <param name="IfMissing">For a scan or a label: what it means when there is none.</param>
+/// <param name="AnyOrder">It may be done before the step above it.</param>
 public sealed record StepDef(
     string Key,
     string Label,
@@ -36,7 +37,8 @@ public sealed record StepDef(
     string Help,
     double Typical = 0,
     string? Machine = null,
-    MissingScan? IfMissing = null
+    MissingScan? IfMissing = null,
+    bool AnyOrder = false
 );
 
 public sealed record MissingScan(Severity Severity, string Title, string Detail);
@@ -109,7 +111,7 @@ public static class Methods
         [
             new("scan", "Scan the sample", EventTypes.Scan, null, "Proves the sample reached the bench."),
             new("std", "Weigh the standard", EventTypes.Weight, "mg", "A known pure powder to compare against.", 50.12),
-            new("smp", "Weigh the sample", EventTypes.Weight, "mg", "Crushed tablet powder.", 250.35),
+            new("smp", "Weigh the sample", EventTypes.Weight, "mg", "Crushed tablet powder.", 250.35, AnyOrder: true),
             new("run", "Run the lab machine", EventTypes.Run, "%", "The machine measures the medicine inside.", 99.6),
         ],
         [

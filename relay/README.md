@@ -2,7 +2,7 @@
 
 **A lab robot that plans ahead, and says why.** Relay runs a small automated lab. It chooses every move, works around broken machines, and signs each step, breakdown and decision.
 
-It is the later stage of the same business as [Countersign](../countersign/README.md). Both use the same signed record.
+It is the later stage of the same business as [Countersign](../countersign/README.md), the box that reads lab machines and keeps every reading. Both use the same signed record.
 
 ## Run it
 
