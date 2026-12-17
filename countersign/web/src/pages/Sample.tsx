@@ -245,6 +245,7 @@ export default function Sample() {
 /** What the test came to, worked out from the readings that count. */
 function Result({ d }: { d: SampleFull }) {
   const { result, passes, missing } = d.direct!
+  const doubted = d.findings.some((f) => f.severity === 'critical' && ['open', 'confirmed'].includes(f.status))
   const field = d.method.fields.find((f) => f.key === d.method.resultField)!
   return (
     <div className="card flex flex-wrap items-center justify-between gap-x-8 gap-y-3 p-5">
@@ -259,8 +260,11 @@ function Result({ d }: { d: SampleFull }) {
           <p className="flex flex-wrap items-baseline gap-x-3">
             <span className="font-display text-4xl font-semibold tracking-tight">{num(result, field.decimals)}</span>
             <span className="text-lg text-soft">{d.method.resultUnit}</span>
-            <span className={`rounded-full px-3 py-0.5 text-sm font-medium ${passes ? 'bg-ok-bg text-ok' : 'bg-bad-bg text-bad'}`}>
-              {passes ? 'Within the limit' : 'Outside the limit'}
+            {/* A good number with a serious problem behind it must not look like good news. */}
+            <span
+              className={`rounded-full px-3 py-0.5 text-sm font-medium ${!passes ? 'bg-bad-bg text-bad' : doubted ? 'bg-warn-bg text-warn' : 'bg-ok-bg text-ok'}`}
+            >
+              {!passes ? 'Outside the limit' : doubted ? 'Within the limit, but see the problems' : 'Within the limit'}
             </span>
           </p>
         )}

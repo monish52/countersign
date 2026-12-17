@@ -7,4 +7,4 @@ export const decimalsFor = (d: SampleFull, step: string) =>
 export const show = (d: SampleFull, e: BoxEvent) =>
   e.value === undefined || e.value === null
     ? 'No count'
-    : `${num(e.value, decimalsFor(d, e.step ?? ''))} ${e.type === 'photo' ? 'spots' : (e.unit ?? '')}`.trim()
+    : `${num(e.value, decimalsFor(d, e.step ?? ''))} ${e.type === 'photo' ? (e.value === 1 ? 'spot' : 'spots') : (e.unit ?? '')}`.trim()

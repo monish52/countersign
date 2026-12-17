@@ -22,7 +22,7 @@ const looks = {
   glass: 'bg-glass-2 text-[#e6eeea] border border-glass-line hover:border-digit-dim disabled:opacity-45',
 }
 const shape =
-  'inline-flex min-h-9 items-center justify-center gap-2 rounded-[9px] px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-[background,border-color,transform] duration-150 active:translate-y-px'
+  'inline-flex min-h-9 max-sm:min-h-10 items-center justify-center gap-2 rounded-[9px] px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-[background,border-color,transform] duration-150 active:translate-y-px'
 
 /** Goes somewhere. A button does something. */
 export const LinkButton = ({ to, look = 'main', children }: { to: string; look?: keyof typeof looks; children: ReactNode }) => (

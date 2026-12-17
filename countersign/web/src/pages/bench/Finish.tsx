@@ -1,7 +1,7 @@
 import { ArrowRight, Check } from 'lucide-react'
 import { useState } from 'react'
 import { type BoxEvent, num, queries, refOf, type SampleFull, send, useMe, usePeople } from '../../api'
-import { Button, LinkButton } from '../../ui'
+import { Button, LinkButton, PlatePhoto } from '../../ui'
 import { HandOver } from '../../HandOver'
 import { show } from '../../readings'
 import { WhyNot } from './Readings'
@@ -19,6 +19,8 @@ export function Finish({ d, onDoNotUse }: { d: SampleFull; onDoNotUse: (e: BoxEv
   const unexplained = d.events.filter(
     (e) => readingTypes.includes(e.type) && !used.includes(refOf(e)) && !notUsed.some((n) => n.boxId === e.boxId && n.seq === e.seq),
   )
+  // The count is the one number here that a picture can settle, so the picture is shown before the signature.
+  const plate = d.events.find((e) => e.type === 'photo' && e.photoSha && used.includes(refOf(e)))
   const sign = async (e: { preventDefault: () => void }) => {
     e.preventDefault()
     setBusy(true)
@@ -55,6 +57,15 @@ export function Finish({ d, onDoNotUse }: { d: SampleFull; onDoNotUse: (e: BoxEv
           The limit is {d.method.limit}.{d.method.formula && ` Worked out as ${d.method.formula}.`}
         </p>
       </div>
+      {plate && (
+        <div className="flex flex-wrap items-center gap-5 border-b border-line p-6">
+          <PlatePhoto sha={plate.photoSha!} spots={plate.spots} className="w-44 shrink-0" />
+          <p className="max-w-[40ch] text-soft">
+            The camera counted <b className="font-medium text-ink">{show(d, plate)}</b>, each one circled. If that is wrong, choose the step
+            in the list and take the photo again.
+          </p>
+        </div>
+      )}
       {unexplained.length > 0 && (
         <div className="border-b border-line bg-bad-bg px-6 py-4">
           <p className="font-medium text-bad">
