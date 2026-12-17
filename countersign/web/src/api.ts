@@ -386,12 +386,14 @@ export function useLive() {
 export function useBox(url?: string) {
   const [live, setLive] = useState<BoxLive | null>(null)
   const [lost, setLost] = useState(false)
+  // A word this page picks for itself. The box uses it to say whose turn it is, and to notice when the page is gone.
+  const [by] = useState(() => Math.random().toString(36).slice(2, 12))
   useEffect(() => {
     if (url === undefined) return
     let source: EventSource,
       retry = 0
     const open = () => {
-      source = new EventSource(`${url}/box/live`)
+      source = new EventSource(`${url}/box/live?by=${by}`)
       source.onmessage = (m) => {
         setLive(JSON.parse(m.data))
         setLost(false)
@@ -407,7 +409,7 @@ export function useBox(url?: string) {
       clearTimeout(retry)
       source.close()
     }
-  }, [url])
+  }, [url, by])
   const raw = async <T>(path: string, v: unknown = {}): Promise<T> => {
     // A box on the desk never sees the sign-in. A box beside the server is reached through it, and the server asks who it is.
     const who: Record<string, string> = url ? {} : { authorization: `Bearer ${store.get()}` }
@@ -415,7 +417,6 @@ export function useBox(url?: string) {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...who },
       body: body(v),
-      keepalive: path === 'work', // a page that is closing still says it has left the bench
     }).catch(() => {
       throw new Refused('The bench box is not answering. Try again in a moment.')
     })
@@ -428,7 +429,7 @@ export function useBox(url?: string) {
     const got = await raw<BoxEvent | BoxEvent[]>(path, v)
     return Array.isArray(got) ? got : got.seq ? [got] : []
   }
-  return { live: lost ? null : live, lost, ask, raw }
+  return { live: lost ? null : live, lost, ask, raw, by }
 }
 
 /** The name a finding uses for a record: "BOX-01:12". */

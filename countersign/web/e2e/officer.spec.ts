@@ -161,6 +161,20 @@ test('two people at two screens: the box says whose turn it is', async ({ page, 
   await other.close()
 })
 
+test('a tab that is simply closed does not keep the bench', async ({ page, browser }) => {
+  const gone = await browser.newPage()
+  await signIn(gone, 'Joseph')
+  await startTest(gone, 'Acidity')
+  await gone.waitForTimeout(1000)
+  await gone.close()
+  await page.waitForTimeout(4000)
+  await signIn(page, 'Meera')
+  await startTest(page, 'Acidity')
+  await page.getByRole('button', { name: 'Scan the label' }).click()
+  await page.getByRole('button', { name: 'Dip the probe', exact: true }).last().click()
+  await expect(page.locator('[data-result]')).toBeVisible()
+})
+
 test('a trial run under a made-up name is on the dashboard', async ({ page }) => {
   await signIn(page, 'Farah')
   await page.goto('/')

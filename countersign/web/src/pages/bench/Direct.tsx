@@ -22,7 +22,7 @@ import { TypeIn } from './TypeIn'
 const stay = () => {}
 
 /** A test without paper. The machines give the readings, and the analyst checks them and signs. */
-export function Direct({ d, live, act, raw }: { d: SampleFull; live: BoxLive | null; act: Act; raw: Raw }) {
+export function Direct({ d, live, act, raw, by }: { d: SampleFull; live: BoxLive | null; act: Act; raw: Raw; by: string }) {
   const id = d.sample.id
   const say = useToast()
   const mine = (s: Step) => d.events.filter((e) => e.step === s.key && e.type === s.eventType)
@@ -47,8 +47,7 @@ export function Direct({ d, live, act, raw }: { d: SampleFull; live: BoxLive | n
     return () => clearTimeout(t)
   }, [current?.key, count, first]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // One box serves every screen, so it has to know whose turn it is. This page picks a word for itself, and the box repeats it.
-  const [by] = useState(() => Math.random().toString(36).slice(2, 12))
+  // One box serves every screen, so it has to know whose turn it is. The box repeats the word of the page that has the bench.
   const busy = !finished && !!live?.bench && live.bench !== by
   // Tells the box what the next number is for. Without this a reading would arrive with no step.
   const take = () => {
@@ -69,11 +68,7 @@ export function Direct({ d, live, act, raw }: { d: SampleFull; live: BoxLive | n
   useEffect(() => {
     const free = () => void act('work', { sampleId: null, step: null, by })
     if (finished) free()
-    addEventListener('pagehide', free)
-    return () => {
-      removeEventListener('pagehide', free)
-      free()
-    }
+    return free
   }, [finished]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const change = async (method: 'PUT' | 'DELETE', path: string, body?: unknown) => {

@@ -576,6 +576,33 @@ public sealed class BoxTests : IDisposable
     }
 
     [Fact]
+    public async Task A_page_that_disappears_without_a_word_gives_the_bench_back()
+    {
+        var (program, http) = await Running();
+        using var _ = program;
+        var bench = program.Services.GetRequiredService<Bench>();
+        var (first, second) = (await http.GetStreamAsync("/box/live?by=meera-page"), await http.GetStreamAsync("/box/live?by=meera-page"));
+        await first.ReadExactlyAsync(new byte[10]);
+        await second.ReadExactlyAsync(new byte[10]);
+        await Ask(
+            http,
+            "work",
+            new
+            {
+                sampleId = "S-1",
+                step = "acidity",
+                type = "value",
+                by = "meera-page",
+            }
+        );
+        await first.DisposeAsync(); // the same page is still listening on its other connection
+        await Task.Delay(4000);
+        Assert.Equal("meera-page", bench.By);
+        await second.DisposeAsync(); // the tab is closed, and nobody says goodbye
+        await Until(() => bench.By is null);
+    }
+
+    [Fact]
     public async Task The_practice_incubator_speaks_at_the_start_and_stops_when_told()
     {
         var since = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();

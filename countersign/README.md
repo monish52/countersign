@@ -131,9 +131,9 @@ The box records what machines said. These still need a person:
 dotnet test
 ```
 
-This runs the 210 tests. They include whole runs of the box against a live server. They start their own Postgres, so Docker must be running.
+This runs the 211 tests. They include whole runs of the box against a live server. They start their own Postgres, so Docker must be running.
 
-26 more tests use the app in a browser, the way a person would. Start the app first, then:
+27 more tests use the app in a browser, the way a person would. Start the app first, then:
 
 ```powershell
 cd web

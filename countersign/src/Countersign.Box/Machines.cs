@@ -24,7 +24,9 @@ public sealed class Bench
 {
     const int LongestBy = 40;
 
+    static readonly TimeSpan Grace = TimeSpan.FromSeconds(3); // a page that only lost its connection is back by then
     readonly object gate = new();
+    readonly Dictionary<string, int> watching = []; // the open live connections of each page
     (string? SampleId, string? Step, string? Type, string? By) now;
 
     /// <summary>The page that has the bench. Empty after a start, so a page can tell that the box forgot its test.</summary>
@@ -51,6 +53,25 @@ public sealed class Bench
             else if (by is null || by == now.By) // a page that closes must not free a bench another page has taken since
                 now = default;
         }
+    }
+
+    /// <summary>A page began to listen to the box.</summary>
+    public void Arrived(string by)
+    {
+        lock (gate)
+            watching[by] = watching.GetValueOrDefault(by) + 1;
+    }
+
+    /// <summary>A page stopped listening. A closed tab or a sleeping phone never says goodbye, so the bench is freed for it.</summary>
+    public async Task Left(string by)
+    {
+        lock (gate)
+            if (--watching[by] == 0)
+                watching.Remove(by);
+        await Task.Delay(Grace);
+        lock (gate)
+            if (now.By == by && !watching.ContainsKey(by))
+                now = default;
     }
 
     /// <summary>Whether this page has the bench. A page that gives no word is known by its sample.</summary>

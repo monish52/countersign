@@ -82,27 +82,38 @@ app.MapPost("/box/work", (Work w, Bench bench, ScaleWatcher scale) =>
 });
 
 // Server-sent events: one long answer the page listens to, so the scale display moves as the scale does.
-app.MapGet("/box/live", async (HttpContext http, BoxState box, Bench bench, ScaleWatcher scale, IEnumerable<IMachine> machines, CancellationToken ct) =>
-{
-    http.Response.ContentType = "text/event-stream";
-    http.Response.Headers.CacheControl = "no-cache";
-    try
+app.MapGet(
+    "/box/live",
+    async (HttpContext http, string? by, BoxState box, Bench bench, ScaleWatcher scale, IEnumerable<IMachine> machines, CancellationToken ct) =>
     {
-        for (var (last, quiet) = ("", 0); !ct.IsCancellationRequested; quiet++)
+        var page = by is { Length: > 0 and <= 40 } ? by : null;
+        if (page is not null)
+            bench.Arrived(page);
+        http.Response.ContentType = "text/event-stream";
+        http.Response.Headers.CacheControl = "no-cache";
+        try
         {
-            // Sent when something changed, and every 10 seconds anyway, so nothing in between decides the line is dead.
-            var now = JsonSerializer.Serialize(Snapshot(box, bench, scale, machines), JsonSerializerOptions.Web);
-            if (now != last || quiet >= 60)
+            for (var (last, quiet) = ("", 0); !ct.IsCancellationRequested; quiet++)
             {
-                await http.Response.WriteAsync($"data: {now}\n\n", ct);
-                await http.Response.Body.FlushAsync(ct);
-                (last, quiet) = (now, 0);
+                // Sent when something changed, and every 10 seconds anyway, so nothing in between decides the line is dead.
+                var now = JsonSerializer.Serialize(Snapshot(box, bench, scale, machines), JsonSerializerOptions.Web);
+                if (now != last || quiet >= 60)
+                {
+                    await http.Response.WriteAsync($"data: {now}\n\n", ct);
+                    await http.Response.Body.FlushAsync(ct);
+                    (last, quiet) = (now, 0);
+                }
+                await Task.Delay(160, ct);
             }
-            await Task.Delay(160, ct);
+        }
+        catch (OperationCanceledException) { } // the page was closed
+        finally
+        {
+            if (page is not null)
+                _ = bench.Left(page);
         }
     }
-    catch (OperationCanceledException) { } // the page was closed
-});
+);
 
 app.MapPost("/box/scan", (Work w, BoxState box) => box.Record(EventTypes.Scan, w.SampleId, w.Step, unit: w.Place));
 app.MapPost("/box/plate-label", (Work w, BoxState box) => box.Record(EventTypes.PlateLabel, w.SampleId, w.Step));

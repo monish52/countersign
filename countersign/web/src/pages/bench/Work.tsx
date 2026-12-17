@@ -79,7 +79,7 @@ export function Work({ id }: { id: string }) {
       ) : !d.sample.onPaper && me.id !== d.sample.analystId && !d.sample.finishedAt ? (
         <NotYours name={d.analyst} />
       ) : !d.sample.onPaper ? (
-        <Direct d={d} live={box.live} act={act} raw={box.raw} />
+        <Direct d={d} live={box.live} act={act} raw={box.raw} by={box.by} />
       ) : writing ? (
         <Write d={d} events={events} counted={counted} claude={setup.claude} act={act} />
       ) : (

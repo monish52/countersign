@@ -42,7 +42,7 @@ To work on the code, see the README in each folder.
 | **Database** | Postgres | SQLite, one saved simulation | SQLite, one saved simulation |
 | **Screens** | React, TypeScript | React, TypeScript, three.js | React, TypeScript |
 | **Live updates** | SignalR | SignalR | SignalR |
-| **Tests** | 210 for the server and the box, 4 for the screens' code, and 26 that use the app in a browser | 27 | 31 |
+| **Tests** | 211 for the server and the box, 4 for the screens' code, and 27 that use the app in a browser | 27 | 31 |
 
 Relay and Coldpass need files from the `countersign` folder, so keep the three folders side by side.
 
