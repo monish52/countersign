@@ -50,7 +50,7 @@ export default function Review() {
             onClick={() => setParams({ tab: k })}
             className={`relative px-4 py-2.5 text-[15px] max-sm:px-2 ${tab === k ? 'font-medium' : 'text-soft hover:text-ink'}`}
           >
-            {t} <span className="text-faint">{all.filter((f) => f.status === k).length}</span>
+            {t} <span className="text-soft">{all.filter((f) => f.status === k).length}</span>
             {tab === k && <motion.span layoutId="tab" className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-ink" />}
           </button>
         ))}

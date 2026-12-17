@@ -37,7 +37,9 @@ export function TypeIn({ step, onType }: { step: Step; onType: (value: number) =
           autoFocus
         />
       </label>
-      <Button busy={busy} disabled={!value.trim() || !isNumber}>Use this number</Button>
+      <Button busy={busy} disabled={!value.trim() || !isNumber}>
+        Use this number
+      </Button>
       <Button type="button" look="ghost" onClick={() => setOpen(false)}>
         Cancel
       </Button>

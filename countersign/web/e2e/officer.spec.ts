@@ -131,13 +131,16 @@ test('two people at two screens: the box says whose turn it is', async ({ page, 
   await page.waitForTimeout(1500)
   const other = await browser.newPage()
   await signIn(other, 'Joseph')
-  await startTest(other, 'Acidity')
-  await expect(page.getByText('Another test has the bench now')).toBeVisible()
+  await startTest(other, 'Acidity') // opening a page takes nothing away from Meera
+  await expect(other.getByText('Another test has the bench')).toBeVisible()
+  await expect(page.getByText('Another test has the bench')).toBeHidden()
+  await other.getByRole('button', { name: 'Use the bench for this test' }).click()
+  await expect(page.getByText('Another test has the bench')).toBeVisible()
   await page.getByRole('button', { name: 'Use the bench for this test' }).click()
-  await expect(page.getByText('Another test has the bench now')).toBeHidden()
-  await other.close()
-  await page.getByRole('button', { name: 'Dip the probe', exact: true }).click()
+  await expect(page.getByText('Another test has the bench')).toBeHidden()
+  await page.getByRole('button', { name: 'Dip the probe', exact: true }).last().click()
   await expect(page.locator('[data-result]')).toBeVisible()
+  await other.close()
 })
 
 test('a trial run under a made-up name is on the dashboard', async ({ page }) => {

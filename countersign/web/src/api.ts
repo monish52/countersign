@@ -191,6 +191,7 @@ export type Overview = {
   open: number
   overdue: OverduePlate[]
   strays: StrayReading[]
+  strayCount: number
   quiet: MachineLine[]
   activity: AuditLine[]
 }
@@ -414,6 +415,7 @@ export function useBox(url?: string) {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...who },
       body: body(v),
+      keepalive: path === 'work', // a page that is closing still says it has left the bench
     }).catch(() => {
       throw new Refused('The bench box is not answering. Try again in a moment.')
     })

@@ -91,13 +91,16 @@ export default function Overview() {
                     </span>
                     <span className="text-sm text-soft">
                       <span className="mr-3 font-mono text-[15px] text-ink">
-                        {x.value ?? 'A photo'} {x.unit}
+                        {x.value ?? 'No number in it'} {x.unit}
                       </span>
                       {when(x.at)}
                     </span>
                   </li>
                 ))}
               </ul>
+              {d.strayCount > d.strays.length && (
+                <p className="mt-2 text-sm text-soft">And {d.strayCount - d.strays.length} more. The audit trail has them all.</p>
+              )}
             </section>
           )}
           <section className="card p-6">

@@ -49,25 +49,31 @@ export function Direct({ d, live, act, raw }: { d: SampleFull; live: BoxLive | n
 
   // One box serves every screen, so it has to know whose turn it is. This page picks a word for itself, and the box repeats it.
   const [by] = useState(() => Math.random().toString(36).slice(2, 12))
-  const [held, setHeld] = useState(false)
+  const busy = !finished && !!live?.bench && live.bench !== by
   // Tells the box what the next number is for. Without this a reading would arrive with no step.
-  const take = async () => {
-    if (!current || finished) return
-    await act('work', { sampleId: id, step: current.key, type: current.eventType, by })
-    setTimeout(() => setHeld(true), 1000) // by then the box has repeated the word
+  const take = () => {
+    if (current && !finished) void act('work', { sampleId: id, step: current.key, type: current.eventType, by })
   }
-  useEffect(() => void take(), [current?.key, finished]) // eslint-disable-line react-hooks/exhaustive-deps
-  const taken = held && !finished && !!live?.bench && live.bench !== by
-  // A box that was started again has forgotten everything, so it is told again.
-  const forgot = !!live && !live.bench
+  // The bench is taken only while nobody else has it: somebody may be waiting for a number to settle. This also tells a box that
+  // was started again and forgot everything.
   useEffect(() => {
-    if (forgot) void take()
-  }, [forgot]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (live && !busy) take()
+  }, [current?.key, finished, !live, busy]) // eslint-disable-line react-hooks/exhaustive-deps
+  // When one page closes and the next opens, the bench looks taken for a moment. That is not worth a message.
+  const [taken, setTaken] = useState(false)
+  useEffect(() => {
+    const t = setTimeout(() => setTaken(busy), busy ? 900 : 0)
+    return () => clearTimeout(t)
+  }, [busy])
   // Once the test is signed or this page is closed, a reading must not land on it any more.
   useEffect(() => {
     const free = () => void act('work', { sampleId: null, step: null, by })
     if (finished) free()
-    return free
+    addEventListener('pagehide', free)
+    return () => {
+      removeEventListener('pagehide', free)
+      free()
+    }
   }, [finished]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const change = async (method: 'PUT' | 'DELETE', path: string, body?: unknown) => {
@@ -92,7 +98,7 @@ export function Direct({ d, live, act, raw }: { d: SampleFull; live: BoxLive | n
           role="alert"
           className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-warn-bg px-4 py-3 text-warn lg:col-span-2"
         >
-          <p>Another test has the bench now, so a reading would go there.</p>
+          <p>Another test has the bench, so a reading would go there.</p>
           <Button onClick={take}>Use the bench for this test</Button>
         </div>
       )}

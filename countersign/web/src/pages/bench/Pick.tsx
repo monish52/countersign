@@ -25,8 +25,8 @@ export function Pick() {
               to={`/bench/${s.id}`}
               className="card group flex h-full flex-col p-5 transition-[border-color,translate] duration-150 hover:-translate-y-0.5 hover:border-ink"
             >
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-sm">{s.id}</span>
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                <span className="font-mono text-sm whitespace-nowrap">{s.id}</span>
                 <span className="flex items-center gap-2">
                   {s.onPaper && <span className="text-[13px] text-soft">On paper</span>}
                   <StatusPill status={s.status} />
