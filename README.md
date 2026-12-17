@@ -2,11 +2,13 @@
 
 Three working products that share one idea: **a signed record of what really happened.**
 
-| Product | What it does | Status |
-|---|---|---|
-| **[Countersign](countersign/README.md)** | Compares handwritten lab sheets with signed records from the bench, and shows a quality officer every place they disagree | **The business. Start here** |
-| **[Relay](relay/README.md)** | A robot lab that plans ahead and explains its moves | A later stage of the same business |
-| **[Coldpass](coldpass/README.md)** | Shares blood stock between five sites, with proof that each bag stayed cold | An idea we tested and dropped |
+| Product | What it does | Status | Try it |
+|---|---|---|---|
+| **[Countersign](countersign/README.md)** | Compares handwritten lab sheets with signed records from the bench, and shows a quality officer every place they disagree | **The business. Start here** | [Open](https://countersign-3ydw.onrender.com) |
+| **[Relay](relay/README.md)** | A robot lab that plans ahead and explains its moves | A later stage of the same business | [Open](https://relay-9zh8.onrender.com) |
+| **[Coldpass](coldpass/README.md)** | Shares blood stock between five sites, with proof that each bag stayed cold | An idea we tested and dropped | [Open](https://coldpass.onrender.com) |
+
+**The live demos sleep when nobody is using them,** so the first click can take about a minute.
 
 **Only the hardware is made up:** the scale, scanner, camera, robot and fridges. So are the people, batches and readings. Each README has a table of what is real.
 

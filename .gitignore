@@ -4,4 +4,4 @@ node_modules/
 wwwroot/
 *.user
 *.tsbuildinfo
-.env
+.env*
