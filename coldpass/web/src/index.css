@@ -1,0 +1,160 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/ibm-plex-sans';
+@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
+
+/* Two materials run through every screen: paper (ivory, blue pen) and device (dark glass, green digits). */
+@theme {
+  --font-sans: 'IBM Plex Sans Variable', system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --font-hand: 'Segoe Print', 'Bradley Hand', 'Marker Felt', cursive;
+
+  --color-bench: #e9edea;
+  --color-card: #fbfcfb;
+  --color-line: #d3dad6;
+  --color-ink: #16231f;
+  --color-soft: #50605a;
+  --color-faint: #62716b;
+
+  --color-paper: #fbf7e9;
+  --color-paper-line: #e2dabd;
+  --color-pen: #1f3a9e;
+  --color-pen-deep: #172c7a;
+
+  --color-glass: #16231f;
+  --color-glass-2: #22332d;
+  --color-glass-line: #34473f;
+  --color-digit: #b6ee7a;
+  --color-digit-dim: #93a89f;
+
+  --color-ok: #14785a;
+  --color-ok-bg: #dcefe6;
+  --color-bad: #b3261e;
+  --color-bad-bg: #fae3df;
+  --color-warn: #8a5200;
+  --color-warn-bg: #f9ebcb;
+}
+
+@layer base {
+  html {
+    background: var(--color-bench);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    min-height: 100dvh;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-pen);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  ::selection {
+    background: #cfd8f6;
+  }
+}
+
+@utility card {
+  background: var(--color-card);
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+}
+@utility paper {
+  background: var(--color-paper);
+  border: 1px solid var(--color-paper-line);
+  border-radius: 6px;
+  color: var(--color-pen);
+}
+@utility glass {
+  background: var(--color-glass);
+  border: 1px solid var(--color-glass-line);
+  border-radius: 12px;
+  color: #e6eeea;
+}
+@utility digits {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-digit);
+}
+@utility field {
+  width: 100%;
+  background: white;
+  border: 1px solid #b4beb9;
+  border-radius: 9px;
+  padding: 8px 12px;
+}
+
+@keyframes sweep {
+  from {
+    top: 0;
+  }
+  to {
+    top: 100%;
+  }
+}
+@keyframes beam {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+  50% {
+    transform: translateY(46px);
+  }
+}
+@keyframes pulse-dot {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  html {
+    background: white;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .card {
+    break-inside: avoid;
+  }
+}

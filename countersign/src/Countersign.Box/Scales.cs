@@ -1,0 +1,173 @@
+using System.IO.Ports;
+using System.Runtime.CompilerServices;
+using Countersign.Core;
+
+namespace Countersign.Box;
+
+/// <summary>A cable with a scale on the other end, sending lines of text.</summary>
+public interface IScaleLink
+{
+    bool IsReal { get; }
+    IAsyncEnumerable<string> Lines(CancellationToken ct);
+}
+
+/// <summary>A real scale on a serial port. Written to the published format; not yet tried on a real scale.</summary>
+public sealed class SerialScale(string port) : IScaleLink
+{
+    public bool IsReal => true;
+
+    public async IAsyncEnumerable<string> Lines([EnumeratorCancellation] CancellationToken ct)
+    {
+        using var serial = new SerialPort(port, 9600, Parity.None, 8, StopBits.One) { NewLine = "\r\n" };
+        serial.Open();
+        serial.WriteLine("SIR"); // "send the weight again and again until told to stop"
+        using var reader = new StreamReader(serial.BaseStream);
+        while (!ct.IsCancellationRequested && await reader.ReadLineAsync(ct) is { } line)
+            yield return line;
+    }
+}
+
+/// <summary>A made-up scale that sends the same text a real one would, including the wobble before it settles.</summary>
+public sealed class PracticeScale : IScaleLink
+{
+    readonly object gate = new();
+    double target,
+        shown;
+    string unit = "mg";
+    int decimals = 2,
+        settling;
+
+    public bool IsReal => false;
+
+    public void Put(double value, string u, int dp)
+    {
+        lock (gate)
+            (target, unit, decimals, settling) = (value, u, dp, 9);
+    }
+
+    public void TakeOff()
+    {
+        lock (gate)
+            (target, settling) = (0, 4);
+    }
+
+    string Next()
+    {
+        lock (gate)
+        {
+            if (settling > 0)
+            {
+                settling--;
+                shown += (target - shown) * 0.55;
+                if (settling == 0)
+                    shown = target;
+            }
+            var wobble = settling > 0 ? (Random.Shared.NextDouble() - 0.5) * target * 0.004 : 0;
+            return ScaleProtocol.Format(settling == 0, shown + wobble, unit, decimals);
+        }
+    }
+
+    public async IAsyncEnumerable<string> Lines([EnumeratorCancellation] CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            yield return Next();
+            await Task.Delay(140, ct);
+        }
+    }
+}
+
+/// <summary>Listens to the scale and notices when a weight settles and is taken off without being saved.</summary>
+public sealed class ScaleWatcher(IScaleLink link, BoxState box, ILogger<ScaleWatcher> log) : BackgroundService
+{
+    // The scale's loop and the screen's requests both touch these, so every use is under the lock.
+    readonly object gate = new();
+    (string? SampleId, string? Step) work;
+    (double Value, string Unit)? unsaved;
+    bool saved;
+    ScaleLine now = new(false, 0, "mg");
+    string lastLine = "";
+
+    public bool IsReal => link.IsReal;
+
+    public (ScaleLine Line, string Text) Reading
+    {
+        get
+        {
+            lock (gate)
+                return (now, lastLine);
+        }
+    }
+
+    static bool IsEmpty(ScaleLine r) => Math.Abs(r.Value) < 0.001;
+
+    /// <summary>The person has moved to this step. Adding more powder in the same step is still the same weighing.</summary>
+    public void WorkingOn(string sampleId, string step)
+    {
+        lock (gate)
+        {
+            if (work == (sampleId, step))
+                return;
+            Leave();
+            (work, saved) = ((sampleId, step), false);
+        }
+    }
+
+    /// <summary>Signs the settled weight, once for each time something is put on the scale.</summary>
+    public List<BoxEvent> Save(string sampleId, string step)
+    {
+        lock (gate)
+        {
+            if (!now.Stable || IsEmpty(now))
+                throw new BoxRefused("Wait for the weight to settle.");
+            if (saved)
+                throw new BoxRefused("This weight is already saved. Take it off before you weigh again.");
+            var records = box.RecordAndPrint(EventTypes.Weight, sampleId, step, now.Value, now.Unit);
+            (saved, unsaved) = (true, null); // only after it was recorded, so a failure still counts as unsaved
+            return records;
+        }
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stop)
+    {
+        while (!stop.IsCancellationRequested)
+        {
+            try
+            {
+                await foreach (var line in link.Lines(stop))
+                    if (ScaleProtocol.Parse(line) is { } r)
+                        Heard(line, r);
+            }
+            catch (Exception e) when (!stop.IsCancellationRequested)
+            {
+                log.LogWarning("The scale can't be read: {Reason}", e.Message);
+            }
+            await Task.Delay(3000, stop).ContinueWith(_ => { }, CancellationToken.None);
+        }
+    }
+
+    public void Heard(string line, ScaleLine r)
+    {
+        lock (gate)
+        {
+            (lastLine, now) = (line, r);
+            if (!r.Stable)
+                return;
+            if (!IsEmpty(r) && !saved)
+                unsaved = (r.Value, r.Unit);
+            else if (IsEmpty(r))
+            {
+                Leave();
+                saved = false;
+            }
+        }
+    }
+
+    void Leave()
+    {
+        if (unsaved is not { } u || work.SampleId is null)
+            return;
+        box.Record(EventTypes.WeightUnsaved, work.SampleId, work.Step, u.Value, u.Unit);
+        unsaved = null;
+    }
+}

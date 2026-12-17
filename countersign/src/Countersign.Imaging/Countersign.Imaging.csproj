@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
+    <PackageReference Include="System.Numerics.Tensors" Version="11.0.1" />
+    <PackageReference Include="ZXing.Net" Version="0.16.11" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Countersign.Core\Countersign.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Fonts\*.ttf" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource
+      Include="reader.bin"
+      LogicalName="reader.bin"
+      Condition="Exists('reader.bin')"
+    />
+  </ItemGroup>
+</Project>

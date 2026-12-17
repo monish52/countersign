@@ -1,0 +1,31 @@
+name: check
+on: [push, pull_request]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        product: [countersign, relay, coldpass]
+    defaults:
+      run:
+        working-directory: ${{ matrix.product }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: ${{ matrix.product }}/global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: dotnet tool restore
+      - run: dotnet csharpier check src tests
+      - run: dotnet test
+      - run: npm ci
+        working-directory: ${{ matrix.product }}/web
+      - run: npx prettier --check src && npm run lint && npm run build
+        working-directory: ${{ matrix.product }}/web
+      - run: npm test
+        if: matrix.product == 'countersign'
+        working-directory: countersign/web

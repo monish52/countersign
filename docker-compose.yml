@@ -1,0 +1,33 @@
+# Runs everything: docker compose up --build
+# Countersign is on http://localhost:5200, Relay on 5210 and Coldpass on 5220.
+name: countersign-all
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: countersign
+      POSTGRES_PASSWORD: countersign # only reachable by the other containers here
+      POSTGRES_DB: countersign
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: pg_isready -U countersign
+      interval: 2s
+      retries: 20
+  countersign:
+    build: { context: ., dockerfile: countersign/Dockerfile }
+    environment:
+      DATABASE_URL: postgres://countersign:countersign@db/countersign?sslmode=disable
+    volumes: ["box:/tmp"] # the practice box keeps its key and unsent records here
+    ports: ["127.0.0.1:5200:8080"]
+    depends_on:
+      db: { condition: service_healthy }
+  relay:
+    build: { context: ., dockerfile: relay/Dockerfile }
+    ports: ["127.0.0.1:5210:8080"]
+  coldpass:
+    build: { context: ., dockerfile: coldpass/Dockerfile }
+    ports: ["127.0.0.1:5220:8080"]
+volumes:
+  db:
+  box:

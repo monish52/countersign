@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <PackageReference Include="System.IO.Ports" Version="11.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Countersign.Core\Countersign.Core.csproj" />
+    <ProjectReference Include="..\Countersign.Imaging\Countersign.Imaging.csproj" />
+  </ItemGroup>
+</Project>

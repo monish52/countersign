@@ -1,0 +1,18 @@
+# The database for running Countersign on your own computer. run.ps1 starts it.
+name: countersign-dev
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: countersign
+      POSTGRES_PASSWORD: countersign # only reachable from this computer
+      POSTGRES_DB: countersign
+    ports: ["127.0.0.1:5434:5432"]
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: pg_isready -U countersign
+      interval: 2s
+      retries: 20
+volumes:
+  db:
