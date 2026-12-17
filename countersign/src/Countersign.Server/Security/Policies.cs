@@ -10,4 +10,7 @@ public static class Policies
 
     /// <summary>A box joins once, so more than a few tries a minute is somebody guessing.</summary>
     public const string JoinLimit = "join";
+
+    /// <summary>Checking a PIN is slow on purpose, so a flood of guesses would keep the processor busy.</summary>
+    public const string SignInLimit = "sign-in";
 }

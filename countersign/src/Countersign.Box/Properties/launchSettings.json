@@ -1,1 +1,12 @@
-{ "profiles": { "Box": { "commandName": "Project", "applicationUrl": "http://localhost:5201", "environmentVariables": { "ASPNETCORE_ENVIRONMENT": "Development" } } } }
+{
+  "profiles": {
+    "Box": {
+      "commandName": "Project",
+      "applicationUrl": "http://localhost:5201",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "Practice": "true"
+      }
+    }
+  }
+}

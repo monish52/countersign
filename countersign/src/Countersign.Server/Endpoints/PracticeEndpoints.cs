@@ -12,9 +12,20 @@ public static class PracticeEndpoints
         api.MapPost("/practice/edit-record", EditRecord);
     }
 
+    static int resetting;
+
     static async Task Reset(Seeder seeder, Live live, IHttpClientFactory http, ILogger<Seeder> log)
     {
-        await Task.Run(seeder.Run);
+        if (Interlocked.Exchange(ref resetting, 1) == 1)
+            throw new RuleBroken("The practice lab is already being set up again. Give it a few minutes.");
+        try
+        {
+            await Task.Run(seeder.Run);
+        }
+        finally
+        {
+            resetting = 0;
+        }
         try
         {
             await http.CreateClient("box").PostAsync("/box/reload", null);
@@ -29,6 +40,8 @@ public static class PracticeEndpoints
     /// <summary>What a dishonest person with the database password would do: make the stored record agree with the paper.</summary>
     static async Task EditRecord(EditRecord r, Db db, Live live)
     {
+        if (!double.IsFinite(r.Value ?? 0))
+            throw new RuleBroken("Type a number.");
         var sampleId = db.Write(c =>
         {
             var e = c.QueryFirstOrDefault<BoxEvent>("SELECT * FROM events WHERE boxId = @BoxId AND seq = @Seq", r) ?? throw new NotHere("No such record.");

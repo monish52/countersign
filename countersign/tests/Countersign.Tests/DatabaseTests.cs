@@ -47,7 +47,7 @@ public class DatabaseTests
         5432,
         "neondb",
         "p@ss",
-        SslMode.Require
+        SslMode.VerifyFull
     )]
     [InlineData("postgres://lab:secret@db:5433/lab?sslmode=disable", "db", 5433, "lab", "secret", SslMode.Disable)]
     [InlineData("Host=localhost;Port=5434;Database=lab;Username=lab;Password=secret;SSL Mode=Prefer", "localhost", 5434, "lab", "secret", SslMode.Prefer)]

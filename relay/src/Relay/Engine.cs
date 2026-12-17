@@ -12,6 +12,8 @@ public sealed class LabError(string message) : Exception(message);
 /// <summary>Runs the lab against the clock, signs what each station did, and tells the screens.</summary>
 public sealed partial class Engine : BackgroundService
 {
+    const int MostTubes = 200; // several times a normal day, and few enough to plan for on a small host
+
     readonly object gate = new();
     readonly Store store;
     readonly IHubContext<LabHub> hub;
@@ -166,6 +168,8 @@ public sealed partial class Engine : BackgroundService
             throw new LabError("Say when it is needed.");
         lock (gate)
         {
+            if (s.World.Tubes.Count(t => t.StepsLeft > 0) + count > MostTubes)
+                throw new LabError("The lab is full. Wait for some tests to finish.");
             var o = AddOrder(recipeId, count, batch.Trim(), urgent, s.World.T + Math.Clamp(dueIn, 30, 2880), s.World.T);
             Say("order", $"{o.Id}: {count} tubes for {o.Name.ToLowerInvariant()}, batch {o.Batch}{(urgent ? ", urgent" : "")}.");
             stale = true;

@@ -36,6 +36,8 @@ public sealed class Intake(Db db, Live live)
     public async Task<Receipt> Receive(Delivery d)
     {
         var events = d.Events ?? [];
+        if (events.Contains(null!))
+            throw new RuleBroken("A record in that delivery is empty.");
         if (events.Count > MaxBatch)
             throw new RuleBroken($"Send at most {MaxBatch} records at a time.");
         var samples = new HashSet<string>();
@@ -47,9 +49,12 @@ public sealed class Intake(Db db, Live live)
             if (box.Status != "active" || box.PublicKey is null)
                 return new(box.LastSeq, "This box is switched off in Countersign.");
             using var key = Keys.Public(box.PublicKey);
-            var photos = (d.Photos ?? []).DistinctBy(p => p.Sha).ToDictionary(p => p.Sha, p => p.Bytes);
+            var photos = (d.Photos ?? []).Where(p => p is { Sha: not null, Bytes: not null }).DistinctBy(p => p.Sha).ToDictionary(p => p.Sha, p => p.Bytes);
 
-            var problem = Contradiction(c, box, events);
+            // Anyone can call this address. So until the signature fits, nothing from the sender is repeated in the audit
+            // trail: a stranger could otherwise fill it with made-up record numbers.
+            var problem = events.Exists(e => e.BoxId != box.Id || !EventChain.IsGenuine(e, key)) ? "A record came without this box's signature." : null;
+            problem ??= Contradiction(c, box, events);
             if (problem is not null)
             {
                 NoteRefusal(c, box, problem);
@@ -57,7 +62,7 @@ public sealed class Intake(Db db, Live live)
             }
             foreach (var e in events.Where(e => e.Seq > box.LastSeq).OrderBy(e => e.Seq).DistinctBy(e => e.Seq))
             {
-                problem = WhyNot(c, box, e, key, photos);
+                problem = WhyNot(c, box, e, photos);
                 if (problem is not null)
                 {
                     NoteRefusal(c, box, $"Record {e.Seq}: {problem}");
@@ -104,11 +109,9 @@ public sealed class Intake(Db db, Live live)
         return null;
     }
 
-    static string? WhyNot(NpgsqlConnection c, BoxRow box, BoxEvent e, ECDsa key, Dictionary<string, byte[]> photos) =>
-        e.BoxId != box.Id ? "The record names another box."
-        : e.Seq != box.LastSeq + 1 ? $"Record {box.LastSeq + 1} is missing."
+    static string? WhyNot(NpgsqlConnection c, BoxRow box, BoxEvent e, Dictionary<string, byte[]> photos) =>
+        e.Seq != box.LastSeq + 1 ? $"Record {box.LastSeq + 1} is missing."
         : e.PrevHash != box.LastHash ? "The record doesn't follow the last one."
-        : !EventChain.IsGenuine(e, key) ? "The signature doesn't fit."
         : e.PhotoSha is not null && !HasPhoto(c, e.PhotoSha, photos) ? "The photo is missing or was changed."
         : null;
 

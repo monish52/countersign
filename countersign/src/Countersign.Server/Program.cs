@@ -1,9 +1,9 @@
-using System.Threading.RateLimiting;
 using Anthropic;
 using Countersign.Imaging;
 using Countersign.Server;
 using Dapper;
 using Microsoft.AspNetCore.Authentication;
+using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
@@ -17,7 +17,7 @@ var database = config["DATABASE_URL"]
     ?? throw new InvalidOperationException("Set DATABASE_URL to a Postgres address. run.ps1 starts one for you.");
 var claude = string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY")) ? null : new AnthropicClient();
 
-builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 25 * 1024 * 1024);
+builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = Limits.Body);
 
 var services = builder.Services;
 services.AddAuthentication(SessionHandler.Name).AddScheme<AuthenticationSchemeOptions, SessionHandler>(SessionHandler.Name, null);
@@ -25,13 +25,8 @@ services
     .AddAuthorizationBuilder()
     .AddPolicy(Policies.Decide, p => p.RequireRole(Roles.Quality, Roles.Admin))
     .AddPolicy(Policies.Manage, p => p.RequireRole(Roles.Admin));
-services.AddRateLimiter(o =>
-{
-    o.RejectionStatusCode = 429;
-    o.AddPolicy(Policies.JoinLimit, http =>
-        RateLimitPartition.GetFixedWindowLimiter(http.Connection.RemoteIpAddress, _ => new() { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) })
-    );
-});
+var addressHeader = config["ClientAddressHeader"]; // Render: CF-Connecting-IP. Not set when there is no proxy in front.
+services.AddLimits(addressHeader);
 services.AddSignalR();
 services.AddHttpClient("box", h =>
 {
@@ -50,7 +45,9 @@ services.AddSingleton(p => new ReaderChoice(
 services.AddSingleton(p => new NoteWriter(claude, p.GetRequiredService<ILogger<NoteWriter>>()));
 
 var app = builder.Build();
-var practice = app.Configuration.GetValue("Practice", true);
+var practice = app.Configuration.GetValue("Practice", false); // known PINs and a reset button, so it has to be asked for
+if (practice)
+    app.Logger.LogWarning("Practice mode is on: everybody's PIN is {Pin}, and anyone can reset the lab. Never use it with real records.", Seeder.PracticePin);
 var db = app.Services.GetRequiredService<Db>();
 db.WaitUntilReady(app.Logger);
 db.Migrate();
@@ -62,6 +59,9 @@ if (practice)
         seeder.Run();
 }
 
+if (addressHeader is not null)
+    app.UseForwardedHeaders();
+
 // Expected problems become a plain message. Anything else is logged in full, and the caller learns nothing about the inside.
 app.UseExceptionHandler(o =>
     o.Run(async http =>
@@ -72,6 +72,7 @@ app.UseExceptionHandler(o =>
             Expected x => (x.Status, x.Message),
             InvalidDataException x => (400, x.Message),
             BadHttpRequestException x => (x.StatusCode, "That request isn't in the right form."),
+            PostgresException { SqlState: PostgresErrorCodes.LockNotAvailable } => (503, "The server is busy. Try again in a moment."),
             _ => (500, "Something went wrong on the server. Try again."),
         };
         await http.Response.WriteAsJsonAsync(new { message });
@@ -84,9 +85,10 @@ app.Use(
         h.XContentTypeOptions = "nosniff";
         h.XFrameOptions = "DENY";
         h["Referrer-Policy"] = "no-referrer";
+        h.StrictTransportSecurity = "max-age=31536000"; // browsers ignore it on plain http
         // The page may talk to itself and to the bench box on this desk, and to nothing else.
         h.ContentSecurityPolicy =
-            $"default-src 'self'; connect-src 'self' ws: wss: {boxUrl}; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'";
+            $"default-src 'self'; connect-src 'self' {boxUrl}; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'";
         return next(http);
     }
 );
@@ -106,7 +108,13 @@ if (practice)
     api.MapPractice();
 app.MapHub<LiveHub>("/live");
 if (boxBesideServer is not null)
-    app.MapForwarder("/box/{**rest}", boxBesideServer);
+{
+    // On a bench, only someone standing there can use the box. Here the internet could, so it takes a signed-in person.
+    // The scale's display is open: it names no sample, and a browser can't send a sign-in with a live stream.
+    app.MapForwarder("/box/live", boxBesideServer);
+    app.MapForwarder("/box/{**rest}", boxBesideServer).RequireAuthorization().WithMetadata(Limits.Pictures);
+    app.Map("/box/reload", () => Results.Json(new { message = "No such address." }, statusCode: 404)); // only a lab reset may do this
+}
 
 app.MapFallback("/api/{**rest}", () => Results.Json(new { message = "No such address." }, statusCode: 404));
 app.MapFallbackToFile("index.html");

@@ -72,7 +72,9 @@ public sealed class Store
     public void Clear()
     {
         using (var c = Open())
-            c.Execute("DELETE FROM lab; DELETE FROM records;");
+            c.Execute("DELETE FROM lab; DELETE FROM records; DELETE FROM recipes;");
+        foreach (var r in Relay.Recipes.Standard)
+            AddRecipe(r);
         using var k = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         File.WriteAllText(keyFile, Convert.ToBase64String(k.ExportPkcs8PrivateKey()));
     }

@@ -70,7 +70,7 @@ public static class EventChain
     public static bool SignatureFits(BoxEvent e, ECDsa publicKey)
     {
         Span<byte> sig = new byte[128];
-        if (!Convert.TryFromBase64String(e.Signature, sig, out var n))
+        if (e.Signature is null || !Convert.TryFromBase64String(e.Signature, sig, out var n))
             return false;
         return publicKey.VerifyData(Encoding.UTF8.GetBytes(Canonical(e)), sig[..n], HashAlgorithmName.SHA256);
     }

@@ -16,6 +16,7 @@ public sealed record Memory(List<BoxEvent> Events, List<PhotoUpload> Photos, lon
 /// <summary>The box's key, its signed log and the records still waiting to be sent. One lock guards all of it.</summary>
 public sealed class BoxState
 {
+    const int BatchBytes = 8_000_000;
     const int BatchSize = 20,
         PrintableKept = 500;
 
@@ -238,7 +239,16 @@ public sealed class BoxState
             // With nothing to send, say hello now and then, so the server can tell "quiet" from "unplugged".
             if (outbox.Count == 0 && Connected && Environment.TickCount64 - lastSent < 5000)
                 return;
-            var batch = outbox.Take(BatchSize).ToList();
+            var batch = new List<BoxEvent>();
+            var size = 0;
+            foreach (var e in outbox.Take(BatchSize))
+            {
+                // The server refuses a delivery that is too big, so one day of photos taken offline goes in several.
+                size += e.PhotoSha is not null && photos.TryGetValue(e.PhotoSha, out var picture) ? picture.Length : 0;
+                if (batch.Count > 0 && size > BatchBytes)
+                    break;
+                batch.Add(e);
+            }
             var shas = batch.Select(e => e.PhotoSha).OfType<string>().Distinct().Where(photos.ContainsKey);
             d = new(BoxId, batch, [.. shas.Select(sha => new PhotoUpload(sha, photos[sha]))]);
         }

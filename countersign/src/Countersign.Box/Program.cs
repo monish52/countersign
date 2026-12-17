@@ -27,15 +27,22 @@ app.UseCors();
 app.Use(
     async (http, next) =>
     {
+        // The box has no sign-in, so at least another website can't press its buttons through the browser on the bench.
+        if (http.Request.Method != "GET" && http.Request.Headers["Sec-Fetch-Site"] == "cross-site")
+        {
+            http.Response.StatusCode = 403;
+            await http.Response.WriteAsJsonAsync(new { message = "That came from another website." });
+            return;
+        }
         try
         {
             await next();
         }
-        catch (Exception e) when (e is BoxRefused or BadHttpRequestException or InvalidDataException or FormatException)
+        catch (Exception e) when (e is BoxRefused or BadHttpRequestException or InvalidDataException or FormatException or ArgumentException)
         {
             http.Response.StatusCode = 400;
             await http.Response.WriteAsJsonAsync(
-                new { message = e is BoxRefused or InvalidDataException ? e.Message : "That request isn't in the right form." }
+                new { message = e is BoxRefused or InvalidDataException or ArgumentException ? e.Message : "That request isn't in the right form." }
             );
         }
     }
@@ -71,22 +78,25 @@ app.MapPost("/box/scale/work", (Work w, ScaleWatcher scale) => scale.WorkingOn(w
 app.MapPost("/box/scale/clear", (IScaleLink link) => (link as PracticeScale)?.TakeOff()); // a real scale is cleared by hand
 app.MapPost("/box/scale/save", (Work w, ScaleWatcher scale) => scale.Save(w.SampleId, w.Step));
 app.MapPost("/box/sticker", (Reprint r, BoxState box) => box.Print(r.Seq));
-app.MapPost("/box/photo", (Photo p, BoxState box) =>
-{
-    var stamp = $"{p.SampleId}  {DateTime.Now:yyyy-MM-dd HH:mm:ss}  {box.BoxId}";
-    var picture = p.Image is { Length: > 0 } image
-        ? PhotoStamp.Add(Convert.FromBase64String(image[(image.IndexOf(',') + 1)..]), stamp)
-        : throw new BoxRefused("The camera sent no picture.");
-    return box.Record(EventTypes.Photo, p.SampleId, p.Step, photo: picture);
-});
 
-// The made-up hardware. Start a real box with "Practice": false and none of this exists, so nobody can invent a reading or wipe the box.
-if (config.GetValue("Practice", true))
+// The made-up hardware. Without "Practice" none of this exists, so nobody can hand the box a reading or a picture, or wipe it.
+// A real camera would be read by the box itself, as the scale is. That part isn't written.
+if (config.GetValue("Practice", false))
 {
+    app.MapPost("/box/photo", (Photo p, BoxState box) =>
+    {
+        var stamp = $"{p.SampleId}  {DateTime.Now:yyyy-MM-dd HH:mm:ss}  {box.BoxId}";
+        var picture = p.Image is { Length: > 0 } image
+            ? PhotoStamp.Add(Convert.FromBase64String(image[(image.IndexOf(',') + 1)..]), stamp)
+            : throw new BoxRefused("The camera sent no picture.");
+        return box.Record(EventTypes.Photo, p.SampleId, p.Step, photo: picture);
+    });
     app.MapPost("/box/scale/place", (Place p, IScaleLink link, ScaleWatcher scale) =>
     {
         if (link is not PracticeScale practice)
             throw new BoxRefused("A real scale is connected. Put the sample on it.");
+        if (p.Decimals is < 0 or > 4 || p.Unit is not ("mg" or "g") || !(Math.Abs(p.Value) <= 1_000_000))
+            throw new BoxRefused("No scale shows a weight like that.");
         scale.WorkingOn(p.SampleId, p.Step);
         practice.Put(p.Value, p.Unit, p.Decimals);
     });

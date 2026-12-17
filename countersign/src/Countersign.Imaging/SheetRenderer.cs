@@ -84,7 +84,7 @@ public static class SheetRenderer
         c.DrawText($"Limit: {m.LimitText}", 660, 225, SKTextAlign.Left, small, ink);
         c.DrawText("Write in ink. Cross out mistakes once and sign.", 660, 262, SKTextAlign.Left, small, ink);
 
-        var hand = Fonts.Hands[seed % Fonts.Hands.Length];
+        var hand = Fonts.Hands[(uint)seed % Fonts.Hands.Length];
         var boxes = SheetLayout.Boxes(m);
         foreach (var (main, time) in SheetLayout.Rows(m))
         {

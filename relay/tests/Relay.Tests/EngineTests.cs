@@ -19,7 +19,7 @@ public sealed class EngineTests : IDisposable
 
     (Engine Engine, HttpClient Http) Start()
     {
-        var app = new WebApplicationFactory<Engine>().WithWebHostBuilder(b => b.UseSetting("Database", Database));
+        var app = new WebApplicationFactory<Engine>().WithWebHostBuilder(b => b.UseSetting("Database", Database).UseSetting("Practice", "true"));
         started.Add(app);
         var http = app.CreateClient();
         var engine = app.Services.GetRequiredService<Engine>();
@@ -90,6 +90,36 @@ public sealed class EngineTests : IDisposable
         using var q = c.CreateCommand();
         q.CommandText = "SELECT COUNT(*) FROM records";
         Assert.True((long)q.ExecuteScalar()! > 0);
+    }
+
+    [Fact]
+    public async Task One_visitor_cannot_fill_the_lab_or_its_list_of_tests_for_good()
+    {
+        var (_, http) = Start();
+        Task<HttpResponseMessage> Order() =>
+            http.PostAsJsonAsync(
+                "/api/orders",
+                new
+                {
+                    recipeId = "strength",
+                    count = 40,
+                    batch = "x",
+                    dueIn = 100,
+                }
+            );
+        var answers = new List<HttpStatusCode>();
+        for (var i = 0; i < 6; i++)
+            answers.Add((await Order()).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, answers[0]);
+        Assert.Equal(HttpStatusCode.BadRequest, answers[^1]);
+
+        Task<HttpResponseMessage> Test(int i) =>
+            http.PostAsJsonAsync("/api/recipes", new { name = $"Test {i}", steps = new[] { new { kind = "scale", minutes = 5 } } });
+        for (var i = 0; i < 60; i++)
+            await Test(i);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Test(61)).StatusCode);
+        await http.PostAsync("/api/reset", null);
+        Assert.Equal(HttpStatusCode.OK, (await Test(62)).StatusCode);
     }
 
     [Fact]

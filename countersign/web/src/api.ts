@@ -290,11 +290,15 @@ export function useBox(url?: string) {
     return () => source.close()
   }, [url])
   const ask = async (path: string, v: unknown = {}) => {
-    const r = await fetch(`${url}/box/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: body(v) }).catch(
-      () => {
-        throw new Refused('The bench box is not answering. Try again in a moment.')
-      },
-    )
+    // A box on the desk never sees the sign-in. A box beside the server is reached through it, and the server asks who it is.
+    const who: Record<string, string> = url ? {} : { authorization: `Bearer ${store.get()}` }
+    const r = await fetch(`${url}/box/${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...who },
+      body: body(v),
+    }).catch(() => {
+      throw new Refused('The bench box is not answering. Try again in a moment.')
+    })
     if (!r.ok) throw new Refused((await r.json().catch(() => null))?.message ?? 'The box refused that.')
     const text = await r.text()
     // A saved weight comes back with the sticker it printed, so the answer is always a list of records.

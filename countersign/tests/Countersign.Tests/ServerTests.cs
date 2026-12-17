@@ -41,6 +41,7 @@ public sealed class ServerFixture : WebApplicationFactory<Lab>
     protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder b)
     {
         b.UseSetting("DATABASE_URL", Database);
+        b.UseSetting("Practice", "true");
         b.UseSetting("KeyFolder", Path.Combine(Folder, "box-keys"));
     }
 

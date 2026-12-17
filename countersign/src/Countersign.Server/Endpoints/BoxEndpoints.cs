@@ -40,6 +40,8 @@ public static class BoxEndpoints
     {
         if (string.IsNullOrWhiteSpace(r.Name))
             throw new RuleBroken("Give the box a name.");
+        if (r.Name.Length > 60 || r.Place?.Length > 60)
+            throw new RuleBroken("Keep the name and the place under 60 letters.");
         var code = Convert.ToHexString(RandomNumberGenerator.GetBytes(8));
         var id = db.Write(c =>
         {

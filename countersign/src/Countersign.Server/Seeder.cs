@@ -101,13 +101,17 @@ public sealed class Seeder(Db db, OfflineReader reader, IConfiguration config, I
             pictures[p.Id] = (png, reader.Read(png, p.Method, names, default).Result);
         });
 
+        // Slow on purpose, so it is done before the one writer's turn begins.
+        var pins = People
+            .ToDictionary(p => p.Id, _ => Convert.ToHexString(RandomNumberGenerator.GetBytes(8)))
+            .ToDictionary(x => x.Key, x => (Salt: x.Value, Hash: Auth.HashPin(PracticePin, x.Value)));
+
         db.Write(c =>
         {
             foreach (var t in (string[])["audit", "findings", "stickers", "entries", "sheets", "photos", "events", "samples", "boxes", "sessions", "users"])
                 c.Execute($"DELETE FROM {t}");
             foreach (var p in People)
             {
-                var salt = Convert.ToHexString(RandomNumberGenerator.GetBytes(8));
                 c.Execute(
                     "INSERT INTO users (id, position, name, role, title, pinHash, salt, pinRounds) VALUES (@Id, @position, @Name, @Role, @Title, @pin, @salt, @rounds)",
                     new
@@ -117,8 +121,8 @@ public sealed class Seeder(Db db, OfflineReader reader, IConfiguration config, I
                         p.Name,
                         p.Role,
                         p.Title,
-                        pin = Auth.HashPin(PracticePin, salt),
-                        salt,
+                        pin = pins[p.Id].Hash,
+                        salt = pins[p.Id].Salt,
                         rounds = Auth.PinRounds,
                     }
                 );

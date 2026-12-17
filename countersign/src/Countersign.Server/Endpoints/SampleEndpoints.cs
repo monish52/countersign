@@ -18,7 +18,7 @@ public static class SampleEndpoints
         api.MapGet("/samples", List);
         api.MapGet("/samples/{id}", One);
         api.MapPost("/samples", async (NewSample r, ClaimsPrincipal me, Lab lab) => new { id = await lab.AddSample(r, me.Me()) });
-        api.MapPost("/samples/{id}/sheet", AddSheet);
+        api.MapPost("/samples/{id}/sheet", AddSheet).WithMetadata(Limits.Pictures);
         api.MapPut("/samples/{id}/entries/{key}", (string id, string key, EntryFix r, ClaimsPrincipal me, Lab lab) =>
             lab.ConfirmEntry(id, key, r.Value, me.Me())
         );
@@ -112,6 +112,8 @@ public static class SampleEndpoints
         using var c = db.Open();
         var x = Store.Sample(c, id);
         foreach (var s in (r.Stickers ?? []).Values)
+            MustBeSticker(s?.Code);
+        foreach (var s in (r.Stickers ?? []).Values)
             MustBeShort(s.Code, s.Reading, s.When, s.Sample, s.SignedBy);
         MustBeShort([.. (r.Values ?? []).Values]);
         return Results.File(SheetRenderer.Draw(Methods.Get(x.MethodId), x.Batch, x.Product, r.Values, r.Seed, r.Smudge, r.Stickers), "image/png");
@@ -119,8 +121,15 @@ public static class SampleEndpoints
 
     static IResult DrawSticker(string code, string reading, string when, string sample, long no, int print)
     {
+        MustBeSticker(code);
         MustBeShort(code, reading, when, sample);
         return Results.File(StickerArt.Draw(new(code, reading, when, sample, no, print)), "image/png");
+    }
+
+    static void MustBeSticker(string? code)
+    {
+        if (string.IsNullOrWhiteSpace(code))
+            throw new RuleBroken("A sticker needs a code.");
     }
 
     static void MustBeShort(params string?[] texts)

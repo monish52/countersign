@@ -84,7 +84,8 @@ public static class StickerFinder
     /// <param name="where">Where each entry was found, as shares of the picture's width and height.</param>
     public static List<FoundSticker> Find(byte[] image, TestMethod method, IReadOnlyDictionary<string, Area> where)
     {
-        using var bmp = SKBitmap.Decode(image) ?? throw new InvalidDataException("That file is not a picture.");
+        using var bmp = Picture.Open(image);
+        using var picture = SKImage.FromBitmap(bmp);
         var found = new List<FoundSticker>();
         foreach (var f in method.Fields.Where(f => f.Step is not null && f.Kind is FieldKind.Number or FieldKind.Count))
         {
@@ -95,7 +96,7 @@ public static class StickerFinder
                 top = Math.Max(0, b.Y - b.H * 0.3f),
                 right = Math.Min(1, b.X + 0.58f),
                 bottom = Math.Min(1, b.Y + b.H * 1.3f);
-            if (Decode(bmp, new(left * bmp.Width, top * bmp.Height, right * bmp.Width, bottom * bmp.Height)) is { } text)
+            if (Decode(picture, new(left * bmp.Width, top * bmp.Height, right * bmp.Width, bottom * bmp.Height)) is { } text)
                 found.Add(
                     new(
                         f.Key,
@@ -127,7 +128,7 @@ public static class StickerFinder
         return Ink(edge - 120 * k, edge - 12 * k) > 40 * k * k && Ink(edge + 12 * k, edge + 130 * k) > 40 * k * k;
     }
 
-    static string? Decode(SKBitmap bmp, SKRect area)
+    static string? Decode(SKImage picture, SKRect area)
     {
         var zoom = Math.Clamp(2400 / area.Width, 1, 3);
         int w = (int)(area.Width * zoom),
@@ -136,7 +137,6 @@ public static class StickerFinder
             return null;
         using var grey = new SKBitmap(new SKImageInfo(w, h, SKColorType.Gray8, SKAlphaType.Opaque));
         using (var canvas = new SKCanvas(grey))
-        using (var picture = SKImage.FromBitmap(bmp))
             canvas.DrawImage(picture, area, new SKRect(0, 0, w, h), new SKSamplingOptions(SKFilterMode.Linear));
         var bytes = new byte[w * h];
         for (var y = 0; y < h; y++)

@@ -1,10 +1,11 @@
 # Deploys all three on Render's free plan. In Render: New, Blueprint, then choose this repo.
-# Render asks for the two secret values below. The database is a free Neon Postgres.
+# Render asks for the two secret values below, and deploys only after the tests pass on GitHub. The database is a free Neon Postgres.
 services:
   - type: web
     name: countersign
     runtime: docker
     plan: free
+    autoDeployTrigger: checksPass
     region: singapore
     dockerfilePath: ./countersign/Dockerfile
     dockerContext: .
@@ -14,12 +15,15 @@ services:
     envVars:
       - key: DATABASE_URL # the address Neon gives you
         sync: false
+      - key: ClientAddressHeader # Render's proxy writes the visitor's real address here, and a visitor can't fake it
+        value: CF-Connecting-IP
       - key: PracticeBoxKey # lets the practice box keep its identity after the free host sleeps
         sync: false
   - type: web
     name: relay
     runtime: docker
     plan: free
+    autoDeployTrigger: checksPass
     region: singapore
     dockerfilePath: ./relay/Dockerfile
     dockerContext: .
@@ -30,6 +34,7 @@ services:
     name: coldpass
     runtime: docker
     plan: free
+    autoDeployTrigger: checksPass
     region: singapore
     dockerfilePath: ./coldpass/Dockerfile
     dockerContext: .

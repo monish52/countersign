@@ -1,6 +1,7 @@
 using Coldpass;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 64 * 1024); // the longest real request is a few hundred letters
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<Store>().AddSingleton<Engine>().AddSingleton<Comparer>();
 builder.Services.AddHostedService(p => p.GetRequiredService<Engine>());
@@ -27,6 +28,10 @@ app.Use(
     {
         http.Response.Headers.XContentTypeOptions = "nosniff";
         http.Response.Headers.XFrameOptions = "DENY";
+        http.Response.Headers["Referrer-Policy"] = "no-referrer";
+        http.Response.Headers.StrictTransportSecurity = "max-age=31536000"; // browsers ignore it on plain http
+        http.Response.Headers.ContentSecurityPolicy =
+            "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'";
         // There is no sign-in here, so at least another website can't press these buttons through a visitor's browser.
         if (http.Request.Method != "GET" && http.Request.Headers["Sec-Fetch-Site"] == "cross-site")
         {
@@ -60,12 +65,14 @@ app.MapPost("/api/reset", (Engine e) => e.Reset());
 app.MapPost("/api/records/verify", (Engine e) => e.Verify());
 app.MapPost("/api/colds/{id}/answer", (string id, Engine e) => e.Answer(id));
 
-if (app.Configuration.GetValue("Practice", true)) // the made-up faults, and the pretend database attack
+if (app.Configuration.GetValue("Practice", false)) // the made-up faults, and the pretend database attack
 {
     app.MapPost("/api/colds/{id}/open", (string id, Engine e) => e.Open(id));
     app.MapPost("/api/colds/{id}/break", (string id, Engine e) => e.Break(id));
     app.MapPost("/api/colds/{id}/unplug", (string id, Engine e) => e.Unplug(id));
-    app.MapPost("/api/records/tamper", (TamperWith r, Engine e) => e.Tamper(r.Device ?? "", r.Seq, r.Value));
+    app.MapPost("/api/records/tamper", (TamperWith r, Engine e) =>
+        e.Tamper(r.Device ?? "", r.Seq, double.IsFinite(r.Value) ? r.Value : throw new NetworkError("Type a number."))
+    );
 }
 
 app.MapPost("/api/compare", (Guess r, Comparer c) => c.Start(16, r.Sane()));

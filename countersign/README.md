@@ -57,7 +57,7 @@ scale, scanner, camera                     handwritten sheet
 | `src/Countersign.Box` | The program that would run inside the bench box |
 | `web` | The screens, in React and TypeScript |
 | `tools/Countersign.Train` | Trains the handwriting reader and measures it |
-| `tests` | 84 tests, including whole runs of the box against a live server. They start their own Postgres, so Docker must be running |
+| `tests` | 103 tests, including whole runs of the box against a live server. They start their own Postgres, so Docker must be running |
 
 ## Stickers
 
@@ -107,6 +107,7 @@ Still missing: the box doesn't know who is at the bench, and the screens are onl
 - A real sticker copied with different words on it. The software uses the signed number, but a person reading the paper could be fooled
 - A blank plate scanned in place of the real one
 - Managers who order false records
+- A real photo, yet. The practice box signs the picture it is given. A real box has to take the picture itself, and that part isn't written
 
 ## Turn on the Claude reader
 

@@ -50,6 +50,30 @@ public class DishonestyTests(ServerFixture server) : IClassFixture<ServerFixture
     }
 
     [Fact]
+    public async Task An_analyst_cannot_settle_a_smudge_on_their_own_sheet()
+    {
+        var meera = await server.As("meera");
+        var joseph = await server.As("joseph");
+        var (log, box) = await server.Box();
+        var id = await NewWaterSample(meera);
+        await Deliver(box, Bench(log, id));
+        var drawn = await meera.PostAsJsonAsync(
+            $"/api/samples/{id}/draw-sheet",
+            new
+            {
+                values = Sheet(id),
+                seed = 3,
+                smudge = "after",
+            }
+        );
+        var part = new ByteArrayContent(await drawn.Content.ReadAsByteArrayAsync());
+        await meera.PostAsync($"/api/samples/{id}/sheet", new MultipartFormDataContent { { part, "file", "sheet.png" } });
+        Assert.Equal("confirm", (await Get(meera, id)).GetProperty("sample").GetProperty("status").GetString());
+        Assert.Equal(HttpStatusCode.Forbidden, (await meera.PutAsJsonAsync($"/api/samples/{id}/entries/after", new { value = "1.9500" })).StatusCode);
+        Assert.True((await joseph.PutAsJsonAsync($"/api/samples/{id}/entries/after", new { value = "1.9500" })).IsSuccessStatusCode);
+    }
+
+    [Fact]
     public async Task A_record_that_arrives_after_the_signature_becomes_a_problem()
     {
         var meera = await server.As("meera");

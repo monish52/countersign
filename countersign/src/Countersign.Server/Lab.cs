@@ -7,8 +7,11 @@ using Npgsql;
 namespace Countersign.Server;
 
 /// <summary>The life of a sample: created, worked on, written up, read, checked, decided.</summary>
-public sealed class Lab(Db db, ReaderChoice readers, Live live)
+public sealed class Lab(Db db, ReaderChoice readers, Live live, IConfiguration config)
 {
+    /// <summary>An opened picture takes far more memory than its file. One at a time keeps a small server alive.</summary>
+    readonly SemaphoreSlim reading = new(1);
+
     /// <summary>Below this the reader is guessing, so a person has to look.</summary>
     public const double SureEnough = 0.85;
 
@@ -53,9 +56,19 @@ public sealed class Lab(Db db, ReaderChoice readers, Live live)
         {
             sample = Store.Sample(c, sampleId);
             people = [.. c.Query<string>("SELECT name FROM users")];
+            MustHaveRoom(c);
         }
         MustBeOpen(sample);
-        var read = await readers.Read(reader, image, Methods.Get(sample.MethodId), people, ct);
+        await reading.WaitAsync(ct);
+        SheetRead read;
+        try
+        {
+            read = await readers.Read(reader, image, Methods.Get(sample.MethodId), people, ct);
+        }
+        finally
+        {
+            reading.Release();
+        }
         var id = db.Write(c =>
         {
             MustBeOpen(Store.Sample(c, sampleId)); // reading takes seconds, and someone may have signed meanwhile
@@ -137,7 +150,7 @@ public sealed class Lab(Db db, ReaderChoice readers, Live live)
     /// <summary>
     /// A person settles what an entry says. Anyone in the lab may do it where the reader was unsure. Changing an entry the
     /// reader was sure of, or that someone already settled, takes a quality officer: otherwise an analyst could make the
-    /// written number fit the device after seeing the problem.
+    /// written number fit the device after seeing the problem. For the same reason nobody settles their own test.
     /// </summary>
     public async Task ConfirmEntry(string sampleId, string key, string? value, Person by)
     {
@@ -155,6 +168,8 @@ public sealed class Lab(Db db, ReaderChoice readers, Live live)
             var stuck = c.Query<string>("SELECT field FROM stickers WHERE sheetId = @Id", new { sheet.Id }).ToList();
             if (stuck.Any(f => f == key || (field.Kind == FieldKind.Time && field.Step == method.Field(f).Step)))
                 throw new RuleBroken("This entry comes from a sticker, so nobody types it in.");
+            if (sample.AnalystId == by.Id)
+                throw new NotAllowed("You did this test, so someone else has to say what the sheet shows.");
             if (!by.MayDecide && !was.NeedsPerson)
                 throw new NotAllowed("The reading is settled. Only a quality officer can change it now.");
 
@@ -220,12 +235,14 @@ public sealed class Lab(Db db, ReaderChoice readers, Live live)
                 throw new Stale("This sample is already signed off.");
             if (s.AnalystId == by.Id)
                 throw new NotAllowed("You tested this sample, so someone else has to sign it off.");
+            Comparison.Run(c, id, Clock.Now()); // checked again now, in case records were removed since it became ready
+            s = Store.Sample(c, id);
             if (s.Status != "ready")
                 throw new RuleBroken(s.Status == "review" ? "Decide every open problem first." : "The sheet has not been checked yet.");
             if (Store.LatestSheet(c, id)?.Id != sheetId)
                 throw new Stale("A newer sheet was handed in while you were reading. Look at it, then sign.");
             if (approve)
-                foreach (var boxId in Store.EventsOf(c, id).Select(e => e.BoxId).Distinct())
+                foreach (var boxId in Store.EventsOf(c, id).Select(e => e.BoxId).Distinct().ToList())
                     if (Comparison.BoxProblems(c, boxId).Problems.Count > 0)
                         throw new RuleBroken(
                             $"The log of {boxId} was changed after it was signed. Nothing it recorded can be approved until that is explained."
@@ -249,6 +266,16 @@ public sealed class Lab(Db db, ReaderChoice readers, Live live)
             Audit.Add(c, by.Name, approve ? "Sample approved" : "Sample rejected", id, string.IsNullOrWhiteSpace(note) ? "No problems found." : note.Trim());
         });
         await live.Changed("sample", id);
+    }
+
+    /// <summary>The free database is small, and on the public demo anyone can add pictures. Not set means no limit.</summary>
+    void MustHaveRoom(NpgsqlConnection c)
+    {
+        if (config.GetValue<long?>("MostPictureMB") is not { } most)
+            return;
+        const string sql = "SELECT (SELECT COALESCE(SUM(OCTET_LENGTH(image)), 0) FROM sheets) + (SELECT COALESCE(SUM(OCTET_LENGTH(bytes)), 0) FROM photos)";
+        if (c.ExecuteScalar<long>(sql) > most * 1_000_000)
+            throw new RuleBroken("The practice lab is full of pictures. Start it again from the menu at the bottom left.");
     }
 
     static void MustBeOpen(SampleRow sample)

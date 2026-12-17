@@ -34,9 +34,13 @@ To work on the code, see the README in each folder.
 | **Database** | Postgres | SQLite, one saved simulation | SQLite, one saved simulation |
 | **Screens** | React, TypeScript | React, TypeScript, three.js | React, TypeScript |
 | **Live updates** | SignalR | SignalR | SignalR |
-| **Tests** | 84, and 4 for the screens | 26 | 31 |
+| **Tests** | 103, and 4 for the screens | 27 | 31 |
 
 Relay and Coldpass use Countersign's signing code, so keep the three folders side by side.
+
+## Is it safe?
+
+It is a practice demo with made-up data. [SECURITY.md](SECURITY.md) lists what is protected, with the test for each, how it is hosted, and **every gap we know of**.
 
 ## What was left out, and why
 

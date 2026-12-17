@@ -22,7 +22,7 @@ public sealed class Db : IDisposable
     {
         using var c = Open();
         using var tx = c.BeginTransaction();
-        c.Execute("SELECT pg_advisory_xact_lock(@OneWriter)", new { OneWriter });
+        c.Execute("SET LOCAL lock_timeout = '10s'; SELECT pg_advisory_xact_lock(@OneWriter)", new { OneWriter });
         var result = work(c);
         tx.Commit();
         return result;
@@ -85,7 +85,8 @@ public sealed class Db : IDisposable
                 Database = Uri.UnescapeDataString(url.AbsolutePath.TrimStart('/')),
                 Username = Uri.UnescapeDataString(who[0]),
                 Password = who.Length > 1 ? Uri.UnescapeDataString(who[1]) : null,
-                SslMode = url.Query.Contains("sslmode=disable", StringComparison.Ordinal) ? SslMode.Disable : SslMode.Require,
+                // "Require" only hides the traffic. VerifyFull also checks that the other end really is our database.
+                SslMode = url.Query.Contains("sslmode=disable", StringComparison.Ordinal) ? SslMode.Disable : SslMode.VerifyFull,
             };
         }
         else

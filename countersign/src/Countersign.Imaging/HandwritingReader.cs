@@ -29,7 +29,7 @@ public sealed class HandwritingReader(GlyphNet net)
 
     public List<ReadEntry> Read(byte[] image, TestMethod method, IReadOnlyCollection<string> people)
     {
-        using var bmp = SKBitmap.Decode(image) ?? throw new InvalidDataException("That file is not a picture.");
+        using var bmp = Picture.Open(image);
         var scale = bmp.Width / (float)SheetLayout.Width;
         // Any other shape is not our form, and reading it would report every entry as blank.
         if (Math.Abs(bmp.Height / scale - SheetLayout.Height(method)) > SheetLayout.Height(method) * 0.03)

@@ -94,7 +94,12 @@ export default function Sample() {
       {findings.some((f) => f.status === 'open' && (f.rule === 'NO_PROOF' || f.title === "The sticker's record hasn't arrived")) && (
         <QuietBox ids={[...new Set(events.map((e) => e.boxId))]} />
       )}
-      {unsure.length > 0 && <Unsure id={id} entries={unsure} method={method} url={sheetUrl} reader={d.sheet!.reader} />}
+      {unsure.length > 0 && d.analyst === me?.name && (
+        <HandOver className="mb-5">you did this test, so someone else has to say what the unclear entry shows.</HandOver>
+      )}
+      {unsure.length > 0 && d.analyst !== me?.name && (
+        <Unsure id={id} entries={unsure} method={method} url={sheetUrl} reader={d.sheet!.reader} />
+      )}
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_392px]">
         <section aria-label="Paper against devices">

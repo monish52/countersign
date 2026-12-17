@@ -15,7 +15,9 @@ RUN dotnet publish /relay/src/Relay -c Release -r linux-x64 --self-contained fal
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=build /out .
-ENV PORT=8080 TZ=Asia/Kolkata Database=/tmp/relay/relay.db ASPNETCORE_FORWARDEDHEADERS_ENABLED=true
+# This image is the public practice demo. Practice mode means known PINs and a reset button, so never use it for real records.
+ENV Practice=true
+ENV PORT=8080 TZ=Asia/Kolkata Database=/tmp/relay/relay.db
 USER app
 EXPOSE 8080
 CMD ["sh", "-c", "exec dotnet Relay.dll --urls http://0.0.0.0:$PORT"]

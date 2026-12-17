@@ -176,7 +176,7 @@ public sealed class ClaudeReader(AnthropicClient client) : ISheetReader
     /// <summary>Keeps the photo under the model's size limit, so the boxes it returns line up with what we sent.</summary>
     static (byte[] Bytes, int W, int H) Fit(byte[] image)
     {
-        using var bmp = SKBitmap.Decode(image) ?? throw new InvalidDataException("That file is not a picture.");
+        using var bmp = Picture.Open(image);
         var k = Math.Min(1.0, 1700.0 / Math.Max(bmp.Width, bmp.Height));
         int w = (int)(bmp.Width * k),
             h = (int)(bmp.Height * k);

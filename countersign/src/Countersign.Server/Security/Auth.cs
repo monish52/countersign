@@ -76,7 +76,10 @@ public sealed class Auth(Db db)
             return true;
         db.Write(c =>
         {
-            if (fits)
+            // Looked at again here: wrong guesses sent at the same moment may have locked the person since we first looked.
+            if (c.ExecuteScalar<long?>("SELECT lockedUntil FROM users WHERE id = @Id", u) > Clock.Now())
+                fits = false;
+            else if (fits)
                 c.Execute("UPDATE users SET failedPins = 0, lockedUntil = NULL WHERE id = @Id", u);
             else
                 CountWrongPin(c, u, purpose);

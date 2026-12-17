@@ -18,7 +18,7 @@ public sealed class EngineTests : IDisposable
 
     (Engine Engine, HttpClient Http) Start()
     {
-        app = new WebApplicationFactory<Engine>().WithWebHostBuilder(b => b.UseSetting("Database", Database));
+        app = new WebApplicationFactory<Engine>().WithWebHostBuilder(b => b.UseSetting("Database", Database).UseSetting("Practice", "true"));
         var http = app.CreateClient();
         var engine = app.Services.GetRequiredService<Engine>();
         engine.Clock(false, null);

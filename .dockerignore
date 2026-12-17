@@ -2,5 +2,8 @@
 **/bin
 **/obj
 **/wwwroot
+**/data/box-keys
 **/data/*.db*
+**/*.key
+**/.env*
 .git

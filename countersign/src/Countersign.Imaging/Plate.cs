@@ -64,8 +64,13 @@ public static class PhotoStamp
 {
     public static byte[] Add(byte[] photo, string text)
     {
-        using var bmp = SKBitmap.Decode(photo) ?? throw new InvalidDataException("That is not a picture.");
+        using var raw = Picture.Open(photo);
+        // Every photo is stored and counted again at each check, so a phone's 12 megapixels would only cost time and space.
+        var k = Math.Min(1f, 1600f / Math.Max(raw.Width, raw.Height));
+        using var bmp = new SKBitmap(new SKImageInfo((int)(raw.Width * k), (int)(raw.Height * k)));
         using var c = new SKCanvas(bmp);
+        using (var picture = SKImage.FromBitmap(raw))
+            c.DrawImage(picture, new SKRect(0, 0, bmp.Width, bmp.Height), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
         var size = bmp.Width / 32f;
         using var font = new SKFont(Fonts.Mono, size);
         using var band = new SKPaint { Color = new(0x16, 0x23, 0x1F) };
@@ -83,9 +88,7 @@ public static class ColonyCounter
 {
     public static PlateCount Count(byte[] photo)
     {
-        using var raw = SKBitmap.Decode(photo);
-        if (raw is null)
-            return new(false, 0, []);
+        using var raw = Picture.Open(photo);
         const int n = 450;
         using var bmp = raw.Resize(new SKImageInfo(n, n), new SKSamplingOptions(SKFilterMode.Linear));
         var px = bmp.Pixels;

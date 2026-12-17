@@ -4,6 +4,7 @@ using Relay;
 
 var builder = WebApplication.CreateBuilder(args);
 var claude = string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY")) ? null : new AnthropicClient();
+builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 64 * 1024); // the longest real request is a few hundred letters
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<Store>().AddSingleton<Engine>().AddSingleton<Comparer>();
 builder.Services.AddHostedService(p => p.GetRequiredService<Engine>());
@@ -30,6 +31,10 @@ app.Use(
     {
         http.Response.Headers.XContentTypeOptions = "nosniff";
         http.Response.Headers.XFrameOptions = "DENY";
+        http.Response.Headers["Referrer-Policy"] = "no-referrer";
+        http.Response.Headers.StrictTransportSecurity = "max-age=31536000"; // browsers ignore it on plain http
+        http.Response.Headers.ContentSecurityPolicy =
+            "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'";
         // There is no sign-in here, so at least another website can't press these buttons through a visitor's browser.
         if (http.Request.Method != "GET" && http.Request.Headers["Sec-Fetch-Site"] == "cross-site")
         {
@@ -57,8 +62,10 @@ app.MapPost("/api/recipes", AddRecipe);
 
 app.MapGet("/api/records", (Store store, string? q) => store.Records(q));
 app.MapPost("/api/records/verify", Verify);
-if (app.Configuration.GetValue("Practice", true)) // the pretend database attack
-    app.MapPost("/api/records/{seq:long}/tamper", (long seq, NewValue r, Store store) => store.Tamper(seq, r.Value));
+if (app.Configuration.GetValue("Practice", false)) // the pretend database attack
+    app.MapPost("/api/records/{seq:long}/tamper", (long seq, NewValue r, Store store) =>
+        store.Tamper(seq, double.IsFinite(r.Value) ? r.Value : throw new LabError("Type a number."))
+    );
 
 app.MapPost("/api/compare", (Assume r, Comparer c) => c.Start(40, r.Sane()));
 app.MapGet("/api/compare", (Comparer c) => c.State);
@@ -100,6 +107,8 @@ static object AddRecipe(NewRecipe r, Store store)
     var id = Regex.Replace(r.Name.Trim().ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
     if (id.Length == 0)
         throw new LabError("The name needs at least one letter.");
+    if (store.Recipes().Count >= 50)
+        throw new LabError("The lab already has 50 tests. Start the day again to clear them.");
     if (!store.AddRecipe(new(id, r.Name.Trim(), steps)))
         throw new LabError("There is already a test with that name. Choose another.");
     return new { id };

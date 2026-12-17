@@ -28,12 +28,13 @@ public static class OpenEndpoints
         });
 
         app.MapPost("/api/sign-in", (SignIn r, Auth auth) =>
-            auth.SignIn(r.UserId ?? "", r.Pin ?? "") is { } token
-                ? Results.Ok(new { token })
-                : Results.Json(new { message = "That PIN is not right." }, statusCode: 401)
-        );
+                auth.SignIn(r.UserId ?? "", r.Pin ?? "") is { } token
+                    ? Results.Ok(new { token })
+                    : Results.Json(new { message = "That PIN is not right." }, statusCode: 401)
+            )
+            .RequireRateLimiting(Policies.SignInLimit);
 
-        app.MapPost("/api/boxes/deliver", (Delivery d, Intake intake) => intake.Receive(d));
+        app.MapPost("/api/boxes/deliver", (Delivery d, Intake intake) => intake.Receive(d)).WithMetadata(Limits.Pictures);
 
         app.MapGet("/api/boxes/{id}/head", (string id, Db db) =>
         {
