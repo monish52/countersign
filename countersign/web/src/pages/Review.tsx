@@ -2,9 +2,10 @@ import { ArrowRight, Check, Sparkles, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { type FindingLine, get, queries, refOf, refsIn, type SampleFull, send, useGet, useMe, usePicture, when } from '../api'
+import { type FindingLine, get, queries, refOf, refsIn, type SampleFull, send, useGet, useMe, usePicture, onDay } from '../api'
 import { HandOver } from '../HandOver'
 import { Button, Empty, Loading, Page, Readout, SeverityPill, SheetCrop, SignDialog, needsText, useToast } from '../ui'
+import { EveryReading } from './sample/EveryReading'
 
 const tabs = [
   ['open', 'To decide'],
@@ -33,7 +34,7 @@ export default function Review() {
   if (!all) return <Loading error={error} />
 
   return (
-    <Page title="Problems" lead="The software shows both sides. A quality officer decides, and signs.">
+    <Page title="Problems" lead="The software finds them. A quality officer decides, and signs.">
       <div role="tablist" className="mb-4 flex gap-1 border-b border-line">
         {tabs.map(([k, t]) => (
           <button
@@ -134,48 +135,54 @@ function Detail({ f }: { f: FindingLine }) {
       <div className="p-6 pb-5">
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <SeverityPill severity={f.severity} />
-          <span className="text-sm text-soft">{needsText[f.needs]}</span>
+          {!d?.direct && <span className="text-sm text-soft">{needsText[f.needs]}</span>}
         </div>
         <h2 className="text-2xl font-semibold">{f.title}</h2>
         <p className="mt-1 max-w-[64ch] text-soft">{f.detail}</p>
       </div>
-      <div className="grid border-y border-line md:grid-cols-2">
-        <div className="bg-paper p-6">
-          <h3 className="mb-3 font-sans text-sm font-medium tracking-normal text-pen">On paper</h3>
-          {entry?.box && (
-            <motion.div initial={{ opacity: 0, rotate: -1 }} animate={{ opacity: 1, rotate: 0 }}>
-              <SheetCrop url={url} box={entry.box} height={78} className="rounded border border-paper-line" />
-            </motion.div>
-          )}
-          <p className="mt-3 font-mono text-xl text-ink">{f.paper ?? 'Nothing to show'}</p>
-          <p className="text-sm text-[#6a6347]">
-            {field?.label}
-            {d && `, written by ${d.analyst}`}
-          </p>
+      {d?.direct ? (
+        <div className="border-y border-line">
+          <EveryReading d={d} step={f.step} flagged={refs} />
         </div>
-        <div className="bg-[#22332d] p-6">
-          <h3 className="mb-3 font-sans text-sm font-medium tracking-normal text-digit">From the device</h3>
-          {events.length ? (
-            <div className="space-y-3">
-              {events.map((e) => (
-                <Readout key={refOf(e)} event={e} decimals={decimals ?? 2} />
-              ))}
-            </div>
-          ) : (
-            <p className="rounded-xl border-2 border-dashed border-glass-line px-4 py-6 text-[#cfdad5]">
-              {f.device && f.rule === 'OTHER_TEST'
-                ? f.device
-                : f.needs === 'paper'
-                  ? 'No device is needed for this one. The sheet shows it.'
-                  : 'The box has no record of this.'}
+      ) : (
+        <div className="grid border-y border-line md:grid-cols-2">
+          <div className="bg-paper p-6">
+            <h3 className="mb-3 font-sans text-sm font-medium tracking-normal text-pen">On paper</h3>
+            {entry?.box && (
+              <motion.div initial={{ opacity: 0, rotate: -1 }} animate={{ opacity: 1, rotate: 0 }}>
+                <SheetCrop url={url} box={entry.box} height={78} className="rounded border border-paper-line" />
+              </motion.div>
+            )}
+            <p className="mt-3 font-mono text-xl text-ink">{f.paper ?? 'Nothing to show'}</p>
+            <p className="text-sm text-[#6a6347]">
+              {field?.label}
+              {d && `, written by ${d.analyst}`}
             </p>
-          )}
+          </div>
+          <div className="bg-[#22332d] p-6">
+            <h3 className="mb-3 font-sans text-sm font-medium tracking-normal text-digit">From the machine</h3>
+            {events.length ? (
+              <div className="space-y-3">
+                {events.map((e) => (
+                  <Readout key={refOf(e)} event={e} decimals={decimals ?? 2} />
+                ))}
+              </div>
+            ) : (
+              <p className="rounded-xl border-2 border-dashed border-glass-line px-4 py-6 text-[#cfdad5]">
+                {f.device && f.rule === 'OTHER_TEST'
+                  ? f.device
+                  : f.needs === 'paper'
+                    ? 'No machine is needed for this one. The sheet shows it.'
+                    : 'The box has no record of this.'}
+              </p>
+            )}
+          </div>
         </div>
-      </div>
+      )}
       <div className="p-6">
         {f.status !== 'open' ? (
           <p className="text-[15px]">
-            <b className="font-medium">{f.decidedBy}</b> {f.status} this on {when(f.decidedAt!)}.{' '}
+            <b className="font-medium">{f.decidedBy}</b> {f.status} this {onDay(f.decidedAt!)}.{' '}
             <span className="text-soft">{f.reason}</span>
           </p>
         ) : (

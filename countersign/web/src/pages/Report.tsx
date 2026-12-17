@@ -1,6 +1,6 @@
 import { Printer } from 'lucide-react'
 import { useState } from 'react'
-import { type FindingLine, type Period, useGet, when } from '../api'
+import { type FindingLine, type Period, useGet, onDay } from '../api'
 import { Button, Loading, Page, SeverityPill } from '../ui'
 
 /** What a head of quality would get after a 30-day check. Prints to PDF from the browser. */
@@ -12,11 +12,12 @@ export default function Report() {
     (f) => f.severity === 'critical' && f.status !== 'cleared' && f.raisedAt > now - days * 86_400_000,
   )
   if (!p) return <Loading error={error} />
-  const share = p.provable ? Math.floor((p.agree / p.provable) * 1000) / 10 : 0
+  const r = p.readings
+  const share = r.total ? Math.floor((r.fromMachine / r.total) * 100) : 0
   return (
     <Page
-      title="Do your lab sheets agree with your instruments?"
-      lead={`Site report for the last ${days} days. Made ${when(now)}. Practice data.`}
+      title="What the machines recorded"
+      lead={`Site report for the last ${days} days. Made ${onDay(now)}. Practice data.`}
       actions={
         <>
           <label className="flex items-center gap-2 text-sm text-soft">
@@ -38,14 +39,23 @@ export default function Report() {
     >
       <section className="card p-7">
         <p className="max-w-[60ch] font-display text-[26px] leading-snug font-semibold">
-          {share}% of the entries a device could prove were proved. {p.sheets - p.clean} of {p.sheets} sheets had at least one real problem.
+          {share}% of {r.total} readings came straight from a machine.{' '}
+          {r.unexplained === 0
+            ? 'None was left out without a reason.'
+            : r.unexplained === 1
+              ? 'One was left out with no reason given.'
+              : `${r.unexplained} were left out with no reason given.`}
         </p>
         <dl className="mt-6 grid grid-cols-2 gap-x-8 gap-y-5 border-t border-line pt-5 sm:grid-cols-4">
           {[
-            ['Sheets checked', p.sheets],
-            ['Entries a device could prove', p.provable],
-            ['Problems confirmed by a person', p.confirmed],
+            ['Tests finished', r.tests],
+            ['Left out with a reason', r.explained],
+            ['Read from a photo', r.fromPhoto],
+            ['Typed by hand', r.typed],
+            ['Problems found', p.problems],
+            ['Confirmed by a person', p.confirmed],
             ['Cleared with a reason', p.cleared],
+            ['Still open', p.open],
           ].map(([t, n]) => (
             <div key={t}>
               <dt className="text-sm text-soft">{t}</dt>
@@ -60,8 +70,8 @@ export default function Report() {
           <table className="w-full text-left text-[15px]">
             <thead className="text-sm text-soft">
               <tr className="border-b border-line">
-                {['Problem', 'Seen on paper alone', 'Confirmed', 'Cleared', 'Open'].map((h, i) => (
-                  <th key={h} className={`py-2 font-medium ${i > 1 ? 'text-right' : ''}`}>
+                {['Problem', 'Confirmed', 'Cleared', 'Open'].map((h, i) => (
+                  <th key={h} className={`py-2 font-medium ${i > 0 ? 'text-right' : ''}`}>
                     {h}
                   </th>
                 ))}
@@ -71,7 +81,6 @@ export default function Report() {
               {p.rules.map((r) => (
                 <tr key={r.rule} className="border-b border-line last:border-0">
                   <td className="py-2 pr-3">{r.title}</td>
-                  <td className="py-2 text-soft">{r.needs === 'paper' ? 'Yes' : 'No'}</td>
                   {[r.confirmed, r.cleared, r.open].map((n, i) => (
                     <td key={i} className={`py-2 text-right font-mono ${n ? '' : 'text-faint'}`}>
                       {n}
@@ -86,17 +95,25 @@ export default function Report() {
           <h2 className="mb-2 text-xl font-semibold">What this can't show</h2>
           <ul className="list-disc space-y-2 pl-5 text-soft">
             <li>The right weight of the wrong powder. A scale knows how heavy something is, not what it is.</li>
-            <li>A weighing on a scale that has no box.</li>
-            <li>A blank plate scanned in place of the real one.</li>
+            <li>A reading from a machine that isn't connected to a box.</li>
+            <li>A clean plate photographed in place of the real one.</li>
             <li>Why a mismatch happened. Only people can find that out.</li>
           </ul>
-          <h3 className="mt-5 mb-1 text-lg font-semibold">Device records used</h3>
+          <h3 className="mt-5 mb-1 text-lg font-semibold">Records from each box</h3>
           {p.boxes.map((b) => (
             <p key={b.id} className="flex justify-between text-soft">
               <span>{b.name}</span>
               <span className="font-mono">{b.records}</span>
             </p>
           ))}
+          {p.sheets > 0 && (
+            <>
+              <h3 className="mt-5 mb-1 text-lg font-semibold">Tests on paper</h3>
+              <p className="text-soft">
+                {p.sheets} were written by hand. {p.agree} of {p.provable} entries matched what a machine recorded.
+              </p>
+            </>
+          )}
         </section>
       </div>
       <section className="card mt-6 p-6">
@@ -116,11 +133,7 @@ export default function Report() {
                   {f.product}, {f.batch}
                 </span>
               </span>
-              <span className="text-sm">
-                <span className="text-pen">Paper: {f.paper ?? 'nothing'}</span>
-                <br />
-                Device: {f.device ?? 'nothing'}
-              </span>
+              <span className="text-sm text-soft">{f.detail}</span>
             </li>
           ))}
           {serious.length === 0 && <li className="py-3 text-soft">None in this period.</li>}

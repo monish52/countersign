@@ -21,9 +21,9 @@ import { useToast } from './ui'
 const places = [
   { to: '/', text: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/bench', text: 'Bench', icon: FlaskConical },
-  { to: '/samples', text: 'Samples', icon: TestTubes },
+  { to: '/samples', text: 'Tests', icon: TestTubes },
   { to: '/review', text: 'Problems', icon: ScanSearch },
-  { to: '/boxes', text: 'Bench boxes', icon: HardDrive, first: 'Proof' },
+  { to: '/boxes', text: 'Machines', icon: HardDrive, first: 'Proof' },
   { to: '/audit', text: 'Audit trail', icon: BookOpenCheck },
   { to: '/report', text: 'Site report', icon: FileText },
 ]

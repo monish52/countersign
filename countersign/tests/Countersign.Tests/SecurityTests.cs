@@ -143,22 +143,25 @@ public class SecurityTests(ServerFixture server) : IClassFixture<ServerFixture>
         Assert.Equal((1600, 1200), (stamped.Width, stamped.Height));
     }
 
-    [Fact]
-    public async Task A_sample_whose_records_were_all_removed_cannot_be_approved()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_sample_whose_records_were_all_removed_cannot_be_approved(bool onPaper)
     {
         var farah = await server.As("farah");
-        var ready = (await farah.GetFromJsonAsync<JsonElement>("/api/samples")).EnumerateArray().First(s => s.GetProperty("status").GetString() == "ready");
-        var id = ready.GetProperty("id").GetString()!;
-        var sheetId = (await ServerTests.Get(farah, id)).GetProperty("sheet").GetProperty("id").GetInt64();
-        using (var c = new Db(server.Database).Open()) // straight in the database, so nothing runs the checks again
-            c.Execute("DELETE FROM events WHERE sampleId = @id", new { id });
+        using var c = new Db(server.Database).Open(); // straight in the database, so nothing runs the checks again
+        var id = c.QueryFirst<string>("SELECT id FROM samples WHERE status = 'ready' AND onPaper = @onPaper ORDER BY id LIMIT 1", new { onPaper });
+        c.Execute("DELETE FROM events WHERE sampleId = @id", new { id });
+        // The officer opens the page after the deletion, so what they say they saw is what is there.
+        var page = await ServerTests.Get(farah, id);
         var answer = await farah.PostAsJsonAsync(
             $"/api/samples/{id}/decide",
             new
             {
                 yes = true,
                 pin = "1234",
-                sheetId,
+                sheetId = onPaper ? page.GetProperty("sheet").GetProperty("id").GetInt64() : (long?)null,
+                seen = page.GetProperty("events").GetArrayLength(),
             }
         );
         Assert.Equal(HttpStatusCode.BadRequest, answer.StatusCode);

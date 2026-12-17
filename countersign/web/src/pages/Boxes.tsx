@@ -2,7 +2,7 @@ import { Hammer, Power, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { type BenchBox, type BoxEvent, clockSec, num, queries, send, useGet, useMe, usePeople, when } from '../api'
+import { type BenchBox, type BoxEvent, clockSec, type MachineLine, num, queries, send, useGet, useMe, usePeople, when, onDay } from '../api'
 import { Button, Dialog, Loading, Page, useToast } from '../ui'
 
 type Result = { count: number; problems: { kind: string; seq: number; sampleId?: string; detail: string }[] }
@@ -14,8 +14,8 @@ export default function Boxes() {
   if (!boxes) return <Loading error={error} />
   return (
     <Page
-      title="Bench boxes"
-      lead="Each box holds a secret key that never leaves it, and signs everything it sees. Countersign keeps only the public half, which can check a signature but not make one."
+      title="Machines"
+      lead="Every machine the box can read, and the last thing it said. The box signs each reading with a key that never leaves it."
       actions={admin ? <Button onClick={() => setAdding(true)}>Add a box</Button> : undefined}
     >
       <div className="grid items-start gap-6 xl:grid-cols-2">
@@ -25,6 +25,43 @@ export default function Boxes() {
       </div>
       <AddBox open={adding} onClose={() => setAdding(false)} />
     </Page>
+  )
+}
+
+/** How many decimals each kind of reading is shown with. */
+const places: Record<string, number> = { g: 4, mg: 2, pH: 2, 'uS/cm': 2, '%': 1, Pa: 1 }
+
+const wayIn = { port: 'Through its port', file: 'From its files', camera: 'By camera' }
+
+function MachineTable({ machines }: { machines: MachineLine[] }) {
+  if (!machines.length)
+    return <p className="border-t border-line px-5 py-4 text-soft">No machine has sent a reading through this box yet.</p>
+  return (
+    <ul className="divide-y divide-line border-t border-line">
+      {machines.map((m) => (
+        <li
+          key={m.id}
+          className="grid grid-cols-[minmax(0,1fr)_132px] items-center gap-x-4 gap-y-1 px-5 py-3 sm:grid-cols-[minmax(0,1fr)_132px_132px]"
+        >
+          <span>
+            <span className="block font-medium">{m.name}</span>
+            <span className="text-sm text-soft">{m.what}</span>
+          </span>
+          <span className="text-sm text-soft max-sm:order-last">{wayIn[m.wayIn]}</span>
+          <span className="text-right text-sm">
+            {m.lastValue !== undefined && m.lastValue !== null && (
+              <span className="block font-mono">
+                {Number(m.lastValue.toFixed(4))} {m.lastUnit}
+              </span>
+            )}
+            <span className={m.quiet ? 'font-medium text-bad' : 'text-soft'}>
+              {m.quiet ? 'Quiet since ' : ''}
+              {when(m.lastAt)}
+            </span>
+          </span>
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -63,7 +100,7 @@ function BoxCard({ box: b, admin }: { box: BenchBox; admin: boolean }) {
           <h2 className="text-xl font-semibold">{b.name}</h2>
           <p className="text-soft">
             {b.place}.{' '}
-            {b.status === 'invited' ? 'Waiting to join.' : b.lastSeen ? `Last heard from ${when(b.lastSeen)}.` : 'Not heard from yet.'}
+            {b.status === 'invited' ? 'Waiting to join.' : b.lastSeen ? `Last heard from ${onDay(b.lastSeen)}.` : 'Not heard from yet.'}
           </p>
         </div>
         <span
@@ -81,9 +118,10 @@ function BoxCard({ box: b, admin }: { box: BenchBox; admin: boolean }) {
         </div>
       ) : (
         <>
+          <MachineTable machines={b.machines} />
           <div className="bg-glass px-5 py-4">
             <div className="mb-2 flex justify-between text-sm text-digit-dim">
-              <span>Newest records</span>
+              <span>Newest test readings</span>
               <span>
                 Key <span className="font-mono">{b.fingerprint}</span>
               </span>
@@ -108,12 +146,17 @@ function BoxCard({ box: b, admin }: { box: BenchBox; admin: boolean }) {
                         weight_unsaved: 'Not saved',
                         photo: 'Photo',
                         run: 'Machine run',
+                        value: 'Read',
+                        file: 'File',
+                        display: 'Display',
+                        temperature: 'Incubator',
+                        plate_label: 'Plate label',
                         label: `Sticker for #${e.value}, ${e.unit}`,
                       }[e.type]
                     }{' '}
                     {e.type !== 'label' && e.value !== undefined && e.value !== null && (
                       <span className="digits">
-                        {num(e.value, e.unit === 'g' ? 4 : e.unit === 'mg' ? 2 : e.unit === '%' ? 1 : 0)} {e.unit}
+                        {num(e.value, places[e.unit ?? ''] ?? 0)} {e.unit}
                       </span>
                     )}{' '}
                     {e.sampleId && (

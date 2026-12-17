@@ -28,7 +28,7 @@ public static class FindingEndpoints
                 SELECT f.*, s.product, s.batch, s.methodId, u.name AS analyst
                 FROM findings f JOIN samples s ON s.id = f.sampleId JOIN users u ON u.id = s.analystId
                 WHERE f.status <> 'withdrawn' AND (@status::text IS NULL OR f.status = @status)
-                ORDER BY CASE f.severity WHEN 'critical' THEN 0 WHEN 'major' THEN 1 ELSE 2 END, f.raisedAt DESC
+                ORDER BY CASE f.severity WHEN 'critical' THEN 0 WHEN 'major' THEN 1 ELSE 2 END, f.raisedAt DESC, f.id
                 """,
                 new { status }
             ),

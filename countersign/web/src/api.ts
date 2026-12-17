@@ -112,7 +112,7 @@ export type NotUsed = { boxId: string; seq: number; reason: string; setBy: strin
 export type TypedIn = { step: string; value: number; typedBy: string; typedAt: number }
 export type Direct = { result?: number; passes: boolean; used: string[]; missing: string[]; notUsed: NotUsed[]; typed: TypedIn[] }
 export type SampleFull = {
-  sample: SampleLine & { decisionNote?: string }
+  sample: SampleLine & { decisionNote?: string; analystId: string }
   analyst: string
   method: Method
   /** For a test without paper: how its readings stand right now. */
@@ -137,6 +137,7 @@ export type BenchBox = {
   enrolCode?: string
   fingerprint?: string
   recent: BoxEvent[]
+  machines: MachineLine[]
 }
 export type RuleLine = { rule: string; title: string; needs: string; confirmed: number; cleared: number; open: number }
 export type Period = {
@@ -149,13 +150,46 @@ export type Period = {
   confirmed: number
   cleared: number
   open: number
+  readings: ReadingCounts
   paperOnly: number
   needDevice: number
   rules: RuleLine[]
   daily: { day: string; sheets: number; flagged: number }[]
   boxes: { id: string; name: string; records: number }[]
 }
-export type Overview = { counts: Partial<Record<Status, number>>; open: number; critical: number; period: Period; activity: AuditLine[] }
+export type ReadingCounts = {
+  fromMachine: number
+  fromPhoto: number
+  typed: number
+  explained: number
+  unexplained: number
+  tests: number
+  total: number
+}
+export type MachineLine = {
+  id: string
+  boxId: string
+  name: string
+  wayIn: 'port' | 'file' | 'camera'
+  what: string
+  lastAt: number
+  lastType: string
+  lastValue?: number
+  lastUnit?: string
+  readings: number
+  quiet: boolean
+}
+export type OverduePlate = { id: string; product: string; labelledAt: number; collected: boolean }
+export type Overview = {
+  counts: Partial<Record<Status, number>>
+  open: number
+  critical: number
+  period: Period
+  readings: ReadingCounts
+  overdue: OverduePlate[]
+  quiet: MachineLine[]
+  activity: AuditLine[]
+}
 export type BoxLive = {
   boxId: string
   joined: boolean
@@ -368,5 +402,7 @@ export const shortDate = (ms: number) => inLab(ms, { day: '2-digit', month: '2-d
 /** The same text for any two moments on one day in the lab. */
 export const dayKey = (ms: number) => inLab(ms, { day: '2-digit', month: '2-digit', year: 'numeric' })
 export const when = (ms: number) => (dayKey(ms) === dayKey(Date.now()) ? `Today ${clock(ms)}` : `${day(ms)} ${clock(ms)}`)
+/** The same inside a sentence: "today at 14:05" or "on 3 Dec at 14:05". */
+export const onDay = (ms: number) => (dayKey(ms) === dayKey(Date.now()) ? `today at ${clock(ms)}` : `on ${day(ms)} at ${clock(ms)}`)
 export const num = (v: number | undefined, dp: number) => (v === undefined || v === null ? '' : v.toFixed(dp))
 export const statusOrder: Status[] = ['review', 'confirm', 'ready', 'testing', 'waiting', 'approved', 'rejected']

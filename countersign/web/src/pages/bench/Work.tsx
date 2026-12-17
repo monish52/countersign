@@ -2,8 +2,9 @@ import { ArrowLeft, ArrowRight, Check, PenLine } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { type BoxEvent, clock, num, type SampleFull, type Step, stickersIn, useBox, useGet, useSetup } from '../../api'
+import { type BoxEvent, clock, num, type SampleFull, type Step, stickersIn, useBox, useGet, useMe, useSetup } from '../../api'
 import { Button, Loading, Page, useToast } from '../../ui'
+import { NotYours } from '../../HandOver'
 import { BoxStrip } from './BoxStrip'
 import { Direct } from './Direct'
 import { Machine } from './Machine'
@@ -16,6 +17,7 @@ import { Write } from './Write'
 export function Work({ id }: { id: string }) {
   const { data: d, error } = useGet<SampleFull>(`/samples/${id}`)
   const setup = useSetup()
+  const me = useMe()
   const box = useBox(setup?.boxUrl)
   const [local, setLocal] = useState<BoxEvent[]>([])
   const [at, setAt] = useState<string | null>(null)
@@ -74,6 +76,8 @@ export function Work({ id }: { id: string }) {
             See the record
           </Link>
         </p>
+      ) : !d.sample.onPaper && me && me.id !== d.sample.analystId ? (
+        <NotYours name={d.analyst} />
       ) : !d.sample.onPaper ? (
         <Direct d={d} live={box.live} act={act} raw={box.raw} />
       ) : writing ? (

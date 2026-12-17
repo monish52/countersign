@@ -2,7 +2,7 @@ import { ArrowRight } from 'lucide-react'
 import { animate, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { day, dayKey, type FindingLine, type Overview as Data, type SampleLine, statusOrder, useGet, when } from '../api'
+import { day, dayKey, type FindingLine, type Overview as Data, type SampleLine, statusOrder, useGet, when, onDay } from '../api'
 import { LinkButton, Loading, Page, SeverityPill, StatusPill, statusText } from '../ui'
 
 export default function Overview() {
@@ -11,11 +11,16 @@ export default function Overview() {
   const open = useGet<FindingLine[]>('/findings?status=open').data ?? []
   if (!d || !samples) return <Loading error={error} />
   const p = d.period
+  const r = d.readings
+  // One line for each test, with its worst problem. Four lines about one plate would hide the others.
+  const worst = open
+    .filter((f, i) => open.findIndex((x) => x.sampleId === f.sampleId) === i)
+    .map((f) => [f, open.filter((x) => x.sampleId === f.sampleId).length - 1] as const)
   const signing = samples.filter((s) => s.status === 'ready' || s.status === 'confirm')
 
   return (
     <Page
-      title="Does the paper agree with the machine?"
+      title="What the machines said"
       lead="The last 30 days in this lab."
       actions={
         <LinkButton to="/bench">
@@ -29,24 +34,46 @@ export default function Overview() {
           <section className="card p-6">
             <div className="flex flex-wrap items-end gap-x-10 gap-y-3">
               <p className="leading-none">
-                <Count to={p.agree} className="font-display text-[68px] leading-none font-semibold tracking-tight" />
-                <span className="ml-2 font-display text-2xl text-faint">of {p.provable}</span>
+                <Count to={r.fromMachine} className="font-display text-[68px] leading-none font-semibold tracking-tight" />
+                <span className="ml-2 font-display text-2xl text-soft">of {r.total}</span>
               </p>
-              <p className="max-w-[40ch] pb-1 text-soft">
-                written entries matched what a device saw. {p.provable - p.agree} didn't, across {p.sheets} lab sheets.
+              <p className="max-w-[44ch] pb-1 text-soft">
+                readings came straight from a machine. {r.fromPhoto} were read from a photo, and{' '}
+                {r.typed === 1 ? '1 was' : `${r.typed} were`} typed by hand.
               </p>
             </div>
             <Month samples={samples} days={30} />
           </section>
           <section className="card p-6">
-            <h2 className="text-lg font-semibold">What reading the paper alone would have missed</h2>
+            <h2 className="text-lg font-semibold">Readings nobody used</h2>
             <p className="max-w-[62ch] text-soft">
-              Some problems show on the page, like a missing signature. The rest look perfect until you compare them with a device.
+              A reading that was taken and left out is always kept. With a reason it is usually harmless. Without one, somebody has to ask.
             </p>
-            <Split paper={p.paperOnly} device={p.needDevice} />
+            <Split explained={r.explained} unexplained={r.unexplained} />
           </section>
+          {d.overdue.length > 0 && (
+            <section className="card p-6">
+              <h2 className="text-lg font-semibold">Plates that never came back</h2>
+              <p className="text-soft">Each was given a number. Nobody has seen them since.</p>
+              <ul className="mt-3 divide-y divide-line">
+                {d.overdue.map((o) => (
+                  <li key={o.id}>
+                    <Link to={`/samples/${o.id}`} className="group flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+                      <span>
+                        <span className="font-medium group-hover:underline">{o.product}</span>
+                        <span className="ml-2 font-mono text-[13px] text-soft">{o.id}</span>
+                      </span>
+                      <span className="text-sm text-bad">
+                        {o.collected ? 'Collected, never counted' : 'Never collected'}. Labelled {onDay(o.labelledAt)}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <section className="card p-6">
-            <h2 className="mb-1 text-lg font-semibold">Where every sample is</h2>
+            <h2 className="mb-1 text-lg font-semibold">Where every test is</h2>
             <div className="mt-3 flex flex-wrap gap-2">
               {statusOrder
                 .filter((s) => d.counts[s])
@@ -62,9 +89,19 @@ export default function Overview() {
         <div className="min-w-0 space-y-5">
           <section className="card flex flex-col p-6">
             <h2 className="text-lg font-semibold">Needs you now</h2>
-            {open.length + signing.length === 0 && <p className="mt-2 text-soft">Nothing is waiting. Every sheet has a decision.</p>}
+            {open.length + signing.length + d.quiet.length === 0 && (
+              <p className="mt-2 text-soft">Nothing is waiting. Every test has a decision.</p>
+            )}
             <ul className="mt-3 divide-y divide-line">
-              {open.map((f) => (
+              {d.quiet.map((m) => (
+                <li key={m.id}>
+                  <Link to="/boxes" className="group block py-3">
+                    <span className="font-medium text-bad group-hover:underline">{m.name} has gone quiet</span>
+                    <span className="block text-sm text-soft">It last spoke {onDay(m.lastAt)}.</span>
+                  </Link>
+                </li>
+              ))}
+              {worst.map(([f, more]) => (
                 <li key={f.id}>
                   <Link to={`/review?id=${f.id}`} className="group block py-3">
                     <span className="mb-1 flex items-center justify-between">
@@ -72,6 +109,7 @@ export default function Overview() {
                       <span className="font-mono text-[13px] text-faint">{f.sampleId}</span>
                     </span>
                     <span className="font-medium group-hover:underline">{f.title}</span>
+                    {more > 0 && <span className="block text-sm text-soft">and {more} more in this test</span>}
                   </Link>
                 </li>
               ))}
@@ -152,7 +190,7 @@ function Count({ to, className }: { to: number; className: string }) {
   )
 }
 
-/** One square per lab sheet, stacked by day. Every square opens the record behind it. */
+/** One square per test, stacked by day. Every square opens the record behind it. */
 function Month({ samples, days }: { samples: SampleLine[]; days: number }) {
   const go = useNavigate()
   const [tip, setTip] = useState<SampleLine | null>(null)
@@ -174,7 +212,7 @@ function Month({ samples, days }: { samples: SampleLine[]; days: number }) {
                 initial={{ opacity: 0, y: -14 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.1 + i * 0.014 }}
-                aria-label={`${s.id}, ${bad(s) ? 'problem found' : 'agreed'}`}
+                aria-label={`${s.id}, ${bad(s) ? 'problem found' : 'no problem'}`}
                 onMouseEnter={() => setTip(s)}
                 onFocus={() => setTip(s)}
                 onClick={() => go(`/samples/${s.id}`)}
@@ -198,14 +236,14 @@ function Month({ samples, days }: { samples: SampleLine[]; days: number }) {
             <span className={bad(tip) ? 'text-bad' : 'text-ok'}>
               {bad(tip)
                 ? `${tip.openCount + tip.confirmedCount} problem${tip.openCount + tip.confirmedCount > 1 ? 's' : ''}`
-                : 'Everything agreed'}
+                : 'No problem'}
             </span>
           </span>
         ) : (
           <>
             <span className="flex items-center gap-2 text-soft">
               <span className="size-3 rounded-[3px] bg-[#9fc7b6]" />
-              Agreed
+              No problem
             </span>
             <span className="flex items-center gap-2 text-soft">
               <span className="grid size-3 place-items-center rounded-[3px] bg-bad">
@@ -221,34 +259,35 @@ function Month({ samples, days }: { samples: SampleLine[]; days: number }) {
   )
 }
 
-function Split({ paper, device }: { paper: number; device: number }) {
-  const total = Math.max(1, paper + device)
+function Split({ explained, unexplained }: { explained: number; unexplained: number }) {
+  const total = Math.max(1, explained + unexplained)
+  if (explained + unexplained === 0) return <p className="mt-4 text-soft">None in the last 30 days.</p>
   return (
     <div className="mt-5">
-      <div className="flex h-14 gap-[2px]">
-        <motion.div
-          initial={{ width: 0 }}
-          animate={{ width: `${(paper / total) * 100}%` }}
-          transition={{ duration: 0.6 }}
-          className="rounded-l-lg border border-paper-line bg-paper"
-        />
-        <motion.div
-          initial={{ width: 0 }}
-          animate={{ width: `${(device / total) * 100}%` }}
-          transition={{ duration: 0.6, delay: 0.25 }}
-          className="rounded-r-lg bg-glass"
-        />
+      <div className="flex h-12 gap-[2px]">
+        {explained > 0 && (
+          <motion.div
+            initial={{ width: 0 }}
+            animate={{ width: `${(explained / total) * 100}%` }}
+            transition={{ duration: 0.6 }}
+            className="rounded-l-lg bg-[#9fc7b6]"
+          />
+        )}
+        {unexplained > 0 && (
+          <motion.div
+            initial={{ width: 0 }}
+            animate={{ width: `${(unexplained / total) * 100}%` }}
+            transition={{ duration: 0.6, delay: 0.2 }}
+            className="rounded-r-lg bg-bad"
+          />
+        )}
       </div>
-      <div className="mt-2 grid text-sm" style={{ gridTemplateColumns: `${Math.max(34, (paper / total) * 100)}% 1fr` }}>
+      <div className="mt-2 flex justify-between gap-6 text-sm">
         <span>
-          <b className="font-display text-xl">{paper}</b>
-          <br />
-          visible on paper
+          <b className="font-display text-xl">{explained}</b> with a reason
         </span>
-        <span>
-          <b className="font-display text-xl">{device}</b>
-          <br />
-          needed the device record
+        <span className="text-right">
+          <b className="font-display text-xl">{unexplained}</b> with no reason
         </span>
       </div>
     </div>

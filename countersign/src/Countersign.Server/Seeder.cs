@@ -9,8 +9,8 @@ using Npgsql;
 namespace Countersign.Server;
 
 /// <summary>
-/// Fills the practice lab with four weeks of made-up work, including planted mistakes and cheats.
-/// Nothing is marked as a problem here: the sheets are drawn, read and checked by the real code.
+/// Fills the practice lab with four weeks of made-up work, including planted mistakes and cheats. Most of it was done at the machines
+/// (see PracticeWork), and some on paper. Nothing is marked as a problem here: everything is checked by the real code.
 /// </summary>
 public sealed class Seeder(Db db, OfflineReader reader, IConfiguration config, ILogger<Seeder> log, IHostEnvironment env)
 {
@@ -66,6 +66,8 @@ public sealed class Seeder(Db db, OfflineReader reader, IConfiguration config, I
     {
         log.LogInformation("Setting up the practice lab. This takes a few seconds the first time.");
         var plans = MakePlans(new Random(11));
+        var work = new PracticeWork(new Random(7), Clock.Now());
+        var direct = work.Make();
         using var key1 = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         if (config["PracticeBoxKey"] is { Length: > 0 } given)
             key1.ImportPkcs8PrivateKey(Convert.FromBase64String(given), out _);
@@ -77,13 +79,23 @@ public sealed class Seeder(Db db, OfflineReader reader, IConfiguration config, I
 
         // Signed first, because a sticker carries part of its record's fingerprint.
         var signed = new List<(BoxEvent Event, byte[]? Photo)>();
-        foreach (var (p, e) in plans.SelectMany(p => p.Events.Select(e => (p, e))).OrderBy(x => x.e.At))
+        var seen = plans
+            .SelectMany(p =>
+                p.Events.Select(e =>
+                    (Paper: (Plan?)p, Id: (string?)p.Id, p.Box, Saw: new Saw(e.Type, e.At, e.Step, e.Value, e.Unit, e.Photo, MachineFor(e.Type)))
+                )
+            )
+            .Concat(direct.SelectMany(p => p.Events.Select(e => (Paper: (Plan?)null, Id: (string?)p.Id, Box: "BOX-01", Saw: e))))
+            .Concat(work.Incubator().Select(e => (Paper: (Plan?)null, Id: (string?)null, Box: "BOX-01", Saw: e)));
+        var recordOf = new Dictionary<Saw, RecordRef>(ReferenceEqualityComparer.Instance);
+        foreach (var (p, id, box, e) in seen.OrderBy(x => x.Saw.At))
         {
-            var record = logs[p.Box].Record(e.Type, e.At, p.Id, e.Step, e.Value, e.Unit, e.Photo is null ? null : EventChain.Sha(e.Photo));
-            signed.Add((record, e.Photo));
-            if (!p.Printer || e.Type != EventTypes.Weight)
+            var record = logs[box].Record(e.Type, e.At, id, e.Step, e.Value, e.Unit, e.Kept is null ? null : EventChain.Sha(e.Kept), e.Machine);
+            signed.Add((record, e.Kept));
+            recordOf[e] = RecordRef.Of(record);
+            if (p is not { Printer: true } || e.Type != EventTypes.Weight)
                 continue;
-            signed.Add((logs[p.Box].Record(EventTypes.Label, e.At + 900, p.Id, e.Step, record.Seq, "print 1"), null));
+            signed.Add((logs[box].Record(EventTypes.Label, e.At + 900, p.Id, e.Step, record.Seq, "print 1"), null));
             var field = p.Method.Fields.First(f => f.Step == e.Step && f.Kind == FieldKind.Number);
             p.Stickers[field.Key] = StickerFace.Of(record, 1, field.Decimals, Clock.Local(record.At)) with
             {
@@ -130,9 +142,9 @@ public sealed class Seeder(Db db, OfflineReader reader, IConfiguration config, I
                     }
                 );
             }
-            var start = plans.Min(p => p.Created) - Hour;
+            var start = Math.Min(plans.Min(p => p.Created), direct.Min(p => p.Created)) - Day;
             c.Execute(
-                "INSERT INTO boxes (id, name, place, publicKey, status) VALUES ('BOX-01', 'Bench 1', 'Chemistry lab', @k1, 'active'), ('BOX-02', 'Bench 2', 'Germ lab', @k2, 'active')",
+                "INSERT INTO boxes (id, name, place, publicKey, status) VALUES ('BOX-01', 'Bench 1', 'Main lab', @k1, 'active'), ('BOX-02', 'Bench 2', 'Paper tests only', @k2, 'active')",
                 new { k1 = Convert.ToBase64String(key1.ExportSubjectPublicKeyInfo()), k2 = Convert.ToBase64String(key2.ExportSubjectPublicKeyInfo()) }
             );
             Audit.Add(c, "Arjun S", "Box added", "BOX-01", "Bench 1 joined. Its public key is on file.", start);
@@ -141,6 +153,20 @@ public sealed class Seeder(Db db, OfflineReader reader, IConfiguration config, I
             foreach (var p in plans)
                 c.Execute(
                     "INSERT INTO samples (id, product, batch, methodId, analystId, status, createdAt, onPaper) VALUES (@Id, @Product, @Batch, @method, @analyst, 'waiting', @Created, TRUE)",
+                    new
+                    {
+                        p.Id,
+                        p.Product,
+                        p.Batch,
+                        method = p.Method.Id,
+                        analyst = People.First(x => x.Name == p.Analyst).Id,
+                        p.Created,
+                    }
+                );
+
+            foreach (var p in direct)
+                c.Execute(
+                    "INSERT INTO samples (id, product, batch, methodId, analystId, status, createdAt, onPaper) VALUES (@Id, @Product, @Batch, @method, @analyst, 'waiting', @Created, FALSE)",
                     new
                     {
                         p.Id,
@@ -184,12 +210,98 @@ public sealed class Seeder(Db db, OfflineReader reader, IConfiguration config, I
                     }));
                 var decideAt = p.SheetAt + (1 + p.Id[^1] % 4) * Hour;
                 if (p.Stage == "done")
-                    steps.Add((decideAt, () => Decide(c, p, decideAt)));
+                    steps.Add((decideAt, () => Decide(c, p.Id, decideAt, p.Clears, p.Sheet["remarks"] is not null)));
             }
+            foreach (var p in direct)
+                Replay(c, p, recordOf, steps);
             foreach (var s in steps.OrderBy(s => s.At))
                 s.Do();
+            foreach (var p in direct.Where(p => p.FinishedAt is null && p.Events.Count > 0))
+                Comparison.Run(c, p.Id, p.Created);
         });
-        log.LogInformation("The practice lab is ready: {Count} samples.", plans.Count);
+        log.LogInformation("The practice lab is ready: {Count} tests.", plans.Count + direct.Count);
+    }
+
+    static string? MachineFor(string type) =>
+        type switch
+        {
+            EventTypes.Weight or EventTypes.WeightUnsaved => "SC-01",
+            EventTypes.Run => "HPLC-01",
+            EventTypes.Photo => "CAM-01",
+            _ => null,
+        };
+
+    /// <summary>Does what the analyst did: leaves readings out with a reason, types what no machine gave, and signs.</summary>
+    static void Replay(NpgsqlConnection c, DirectPlan p, Dictionary<Saw, RecordRef> recordOf, List<(long At, Action Do)> steps)
+    {
+        foreach (var (reading, why, at) in p.NotUsed)
+            steps.Add((at, () =>
+                {
+                    var r = recordOf[reading];
+                    c.Execute(
+                        "INSERT INTO marks (boxId, seq, sampleId, reason, setBy, setAt) VALUES (@BoxId, @Seq, @Id, @why, @Analyst, @at)",
+                        new
+                        {
+                            r.BoxId,
+                            r.Seq,
+                            p.Id,
+                            why,
+                            p.Analyst,
+                            at,
+                        }
+                    );
+                    Audit.Add(c, p.Analyst, "Reading not used", p.Id, $"Record {r.Seq} of {r.BoxId}. Reason: {why}.", at);
+                }));
+        foreach (var (step, value, at) in p.Typed)
+            steps.Add((at, () =>
+                {
+                    c.Execute(
+                        "INSERT INTO typed (sampleId, step, value, typedBy, typedAt) VALUES (@Id, @step, @value, @Analyst, @at)",
+                        new
+                        {
+                            p.Id,
+                            step,
+                            value,
+                            p.Analyst,
+                            at,
+                        }
+                    );
+                    Audit.Add(
+                        c,
+                        p.Analyst,
+                        "Number typed by hand",
+                        p.Id,
+                        $"{p.Method.Step(step).Label}: {value.ToString(CultureInfo.InvariantCulture)} {p.Method.Step(step).Unit}.",
+                        at
+                    );
+                }));
+        if (p.FinishedAt is not { } finished)
+            return;
+        steps.Add((finished, () =>
+            {
+                var result = Readings.Check(c, Store.Sample(c, p.Id)).Result;
+                c.Execute(
+                    "UPDATE samples SET finishedBy = @Analyst, finishedAt = @finished, result = @result WHERE id = @Id",
+                    new
+                    {
+                        p.Analyst,
+                        finished,
+                        result,
+                        p.Id,
+                    }
+                );
+                Audit.Add(
+                    c,
+                    p.Analyst,
+                    "Test finished and signed",
+                    p.Id,
+                    $"Result {result?.ToString(CultureInfo.InvariantCulture) ?? "none"} {p.Method.ResultUnit}.",
+                    finished
+                );
+                Comparison.Run(c, p.Id, finished);
+            }));
+        if (p.Decided)
+            steps.Add((finished + 2 * Hour, () => Decide(c, p.Id, finished + 2 * Hour, "The reason fits what the machine recorded.", false)));
     }
 
     /// <summary>Where the reader was unsure, someone looked at the sheet and typed what it says.</summary>
@@ -224,18 +336,19 @@ public sealed class Seeder(Db db, OfflineReader reader, IConfiguration config, I
         Comparison.Run(c, p.Id, p.SheetAt + Min);
     }
 
-    static void Decide(NpgsqlConnection c, Plan p, long at)
+    /// <param name="explained">The analyst wrote a remark that explains a late time.</param>
+    static void Decide(NpgsqlConnection c, string id, long at, string clears, bool explained)
     {
         var rejects = false;
-        foreach (var f in c.Query<FindingRow>("SELECT * FROM findings WHERE sampleId = @Id AND status = 'open'", new { p.Id }).ToList())
+        foreach (var f in c.Query<FindingRow>("SELECT * FROM findings WHERE sampleId = @Id AND status = 'open'", new { Id = id }).ToList())
         {
             at += 6 * Min;
-            var clear = f.Severity == "minor" || (f.Rule == Rules.TimeDiffers && p.Sheet["remarks"] is not null);
+            var clear = f.Severity == "minor" || (f.Rule == Rules.TimeDiffers && explained);
             rejects |= !clear && f.Severity == "critical";
             var reason =
-                clear ? p.Clears
+                clear ? clears
                 : f.Severity == "critical" ? "The analyst could not explain the difference. Retest ordered."
-                : "Corrected on the sheet with a dated signature.";
+                : "Looked into and written up.";
             c.Execute(
                 "UPDATE findings SET status = @s, decidedBy = 'Farah A', decidedAt = @at, reason = @reason WHERE id = @Id",
                 new
@@ -246,10 +359,10 @@ public sealed class Seeder(Db db, OfflineReader reader, IConfiguration config, I
                     f.Id,
                 }
             );
-            Audit.Add(c, "Farah A", clear ? "Problem cleared" : "Problem confirmed", p.Id, $"{f.Title}. {reason}", at);
+            Audit.Add(c, "Farah A", clear ? "Problem cleared" : "Problem confirmed", id, $"{f.Title}. {reason}", at);
         }
         at += 4 * Min;
-        var confirmed = c.ExecuteScalar<int>("SELECT COUNT(*) FROM findings WHERE sampleId = @Id AND status = 'confirmed'", new { p.Id });
+        var confirmed = c.ExecuteScalar<int>("SELECT COUNT(*) FROM findings WHERE sampleId = @Id AND status = 'confirmed'", new { Id = id });
         var note =
             rejects ? "Rejected until the retest is complete."
             : confirmed > 0 ? "The error was corrected and does not change the result."
@@ -261,10 +374,10 @@ public sealed class Seeder(Db db, OfflineReader reader, IConfiguration config, I
                 s = rejects ? "rejected" : "approved",
                 at,
                 note,
-                p.Id,
+                Id = id,
             }
         );
-        Audit.Add(c, "Farah A", rejects ? "Sample rejected" : "Sample approved", p.Id, note ?? "No problems found.", at);
+        Audit.Add(c, "Farah A", rejects ? "Sample rejected" : "Sample approved", id, note ?? "No problems found.", at);
     }
 
     static List<Plan> MakePlans(Random rng)
@@ -275,59 +388,38 @@ public sealed class Seeder(Db db, OfflineReader reader, IConfiguration config, I
         // What goes wrong, by position in the history. Everything else is honest work.
         var trouble = new Dictionary<int, string>
         {
-            [3] = "target",
-            [7] = "remark",
-            [10] = "nochecker",
-            [13] = "hidden-run",
-            [16] = "count",
-            [19] = "late-remark",
-            [22] = "backdate",
-            [25] = "never",
-            [28] = "remark",
-            [31] = "sum",
-            [34] = "target",
-            [37] = "sameperson",
-            [40] = "unsaved",
-            [43] = "count",
-            [46] = "hidden-run",
-            [49] = "nochecker",
+            [1] = "target",
+            [2] = "remark",
+            [4] = "hidden-run",
+            [5] = "nochecker",
+            [7] = "count",
         };
         var i = 0;
-        for (var d = 27; d >= 1; d--)
+        for (var d = 26; d >= 2; d -= 3)
         {
             var day = today - d * Day;
             if (Clock.Local(day + 12 * Hour).DayOfWeek == DayOfWeek.Sunday)
-                continue;
-            for (var k = 0; k < (d % 3 == 0 ? 3 : 2); k++, i++)
+                day -= Day;
+            var t = trouble.GetValueOrDefault(i);
+            // Each kind of trouble needs a test it can happen in.
+            var m = t switch
             {
-                var t = trouble.GetValueOrDefault(i);
-                // Each kind of trouble needs a test it can happen in.
-                var m = t switch
-                {
-                    "count" => Methods.Germs,
-                    "sum" => Methods.Water,
-                    "hidden-run" or "target" or "unsaved" => Methods.Strength,
-                    _ => Methods.OnPaper[i % 3],
-                };
-                plans.Add(Make(rng, $"S-{++number}", m, day + (9 + k * 2) * Hour + rng.Next(40) * Min, i, t));
-            }
+                "count" => Methods.Germs,
+                "hidden-run" or "target" => Methods.Strength,
+                _ => Methods.OnPaper[i % 3],
+            };
+            plans.Add(Make(rng, $"S-{++number}", m, day + 10 * Hour + rng.Next(40) * Min, i, t));
+            i++;
         }
 
         // Still open when the page is first shown.
         var b = Math.Min(today - Day + 10 * Hour, Clock.Now() - 24 * Hour);
         (TestMethod M, string? T, string Stage)[] open =
         [
-            (Methods.Strength, "hidden-run", "sheet"),
             (Methods.Germs, "count", "sheet"),
-            (Methods.Water, "backdate", "sheet"),
             (Methods.Strength, "smudge", "sheet"),
-            (Methods.Germs, null, "sheet"),
             (Methods.Water, null, "sheet"),
-            (Methods.Water, null, "bench"),
-            (Methods.Strength, null, "new"),
-            (Methods.Germs, null, "new"),
             (Methods.Water, null, "new"),
-            (Methods.Water, "sticker-off", "sheet"),
         ];
         for (var n = 0; n < open.Length; n++)
         {

@@ -30,13 +30,13 @@ PracticePort meter = new(),
     sampler = new(),
     incubator = new();
 var results = Path.GetFullPath(Path.Combine(config["DataFolder"] ?? Path.Combine(builder.Environment.ContentRootPath, "..", "..", "data"), "machines"));
-CameraMachine plateCamera = new("CAM-01", "Plate camera"),
-    displayCamera = new("CM-01", "Conductivity meter");
-AddPort("PH-01", "pH meter", meter, Formats.Acidity);
-AddPort("AS-01", "Air sampler", sampler, Formats.AirSampler);
-AddPort("IN-01", "Incubator", incubator, Formats.Incubator);
-AddFolder("HPLC-01", "HPLC", "hplc", EventTypes.Run, "run");
-AddFolder("LT-01", "Glove leak tester", "leak-tester", EventTypes.File, "report");
+CameraMachine plateCamera = new("CAM-01", MachineList.Get("CAM-01").Name),
+    displayCamera = new("CM-01", MachineList.Get("CM-01").Name);
+AddPort("PH-01", meter, Formats.Acidity);
+AddPort("AS-01", sampler, Formats.AirSampler);
+AddPort("IN-01", incubator, Formats.Incubator);
+AddFolder("HPLC-01", "hplc", EventTypes.Run, "run");
+AddFolder("LT-01", "leak-tester", EventTypes.File, "report");
 builder.Services.AddSingleton<IMachine>(plateCamera).AddSingleton<IMachine>(displayCamera).AddSingleton(_ => DisplayReader.Load());
 builder.Services.AddHostedService<Sender>();
 
@@ -170,11 +170,11 @@ if (config.GetValue("Practice", false))
 
 app.Run();
 
-void AddPort(string id, string name, IPortLink link, Func<string, PortLine?> parse)
+void AddPort(string id, IPortLink link, Func<string, PortLine?> parse)
 {
     builder.Services.AddSingleton<IMachine>(p => new PortMachine(
         id,
-        name,
+        MachineList.Get(id).Name,
         link,
         parse,
         p.GetRequiredService<BoxState>(),
@@ -184,11 +184,11 @@ void AddPort(string id, string name, IPortLink link, Func<string, PortLine?> par
     AddAsService(id);
 }
 
-void AddFolder(string id, string name, string folder, string type, string step)
+void AddFolder(string id, string folder, string type, string step)
 {
     builder.Services.AddSingleton<IMachine>(p => new FileMachine(
         id,
-        name,
+        MachineList.Get(id).Name,
         Path.Combine(results, folder),
         type,
         step,

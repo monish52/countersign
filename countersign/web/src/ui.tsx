@@ -80,8 +80,8 @@ export function SeverityPill({ severity }: { severity: Finding['severity'] }) {
   )
 }
 export const needsText = {
-  paper: 'Visible on paper alone',
-  both: 'Needs the device record to see',
+  paper: 'The sheet shows it',
+  both: "Only the machine's record shows it",
   device: 'Found by checking the signature',
 }
 

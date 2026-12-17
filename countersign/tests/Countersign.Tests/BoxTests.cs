@@ -300,7 +300,7 @@ public sealed class BoxTests : IDisposable
         Assert.Empty(tester.Look()); // looking again takes nothing twice
         await box.Send(default);
         Assert.Equal((0, (string?)null), (box.Waiting, box.Problem));
-        Assert.Equal(2, Scalar("SELECT COUNT(*) FROM photos WHERE kind = 'file'")); // both files are on the server, word for word
+        Assert.Equal(2, Scalar("SELECT COUNT(DISTINCT p.sha) FROM photos p JOIN events e ON e.photoSha = p.sha WHERE p.kind = 'file' AND e.sampleId = 'S-1'")); // both files are on the server, word for word
     }
 
     [Fact]

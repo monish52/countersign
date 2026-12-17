@@ -13,7 +13,7 @@ import {
   type StickerFace,
   stickersIn,
   useSetup,
-  when,
+  onDay,
 } from '../../api'
 import { Button, useToast } from '../../ui'
 import type { Act } from './parts'
@@ -281,7 +281,7 @@ export function Write({
         />
         {d.sheet && (
           <p className="text-sm text-soft">
-            A sheet was handed in {when(d.sheet.uploadedAt)}. This one replaces it, and the old one is kept.
+            A sheet was handed in {onDay(d.sheet.uploadedAt)}. This one replaces it, and the old one is kept.
             {d.findings.some((f) => f.status === 'open') ? ' It had open problems, so the quality officer will be told.' : ''}
           </p>
         )}

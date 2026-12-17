@@ -325,14 +325,16 @@ public class ServerTests(ServerFixture server) : IClassFixture<ServerFixture>
         Assert.Equal(
             new Dictionary<string, int>
             {
-                ["VALUE_DIFFERS"] = 5,
-                ["UNREPORTED_REPEAT"] = 6,
-                ["TIME_DIFFERS"] = 3,
-                ["SIGNATURE_MISSING"] = 2,
-                ["SAME_PERSON"] = 1,
-                ["SUM_IS_WRONG"] = 1,
-                ["NEVER_SCANNED"] = 1,
-                ["UNSAVED_WEIGHING"] = 1,
+                // At the machines, as planted in PracticeWork.
+                ["UNREPORTED_REPEAT"] = 14, // 7 with a reason, 5 without, and 2 on paper
+                ["TYPED_BY_HAND"] = 5,
+                ["NEVER_SCANNED"] = 4, // two plates, each neither collected nor warmed
+                ["COUNTED_TOO_SOON"] = 1,
+                ["INCUBATOR_OUT_OF_RANGE"] = 1,
+                ["OUTSIDE_LIMIT"] = 1,
+                // On paper.
+                ["VALUE_DIFFERS"] = 3,
+                ["SIGNATURE_MISSING"] = 1,
             }.OrderBy(x => x.Key),
             all.OrderBy(x => x.Key)
         );

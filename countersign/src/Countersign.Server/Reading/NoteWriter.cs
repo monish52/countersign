@@ -71,9 +71,9 @@ public sealed class NoteWriter(AnthropicClient? client, ILogger<NoteWriter> log)
         var next = f.Rule switch
         {
             Rules.ValueDiffers =>
-                $"Ask {analyst} how the written number was obtained. Check the original device record and repeat the test if the sample allows.",
+                $"Ask {analyst} how the written number was obtained. Check the original machine record and repeat the test if the sample allows.",
             Rules.UnreportedRepeat => $"Ask {analyst} why the step was repeated and why it isn't on the sheet. Keep every reading with the record.",
-            Rules.NoProof => $"Ask {analyst} which device was used. If it isn't connected, record its number and attach the printout.",
+            Rules.NoProof => $"Ask {analyst} which machine was used. If it isn't connected, record its number and attach the printout.",
             Rules.NeverScanned => "Find the sample and confirm it was received. Check the collection log for the same time.",
             Rules.TimeDiffers => $"Ask {analyst} when the entry was written. Compare with the neighbouring entries.",
             Rules.UnsavedWeighing => $"Ask {analyst} why the weight was not saved. Compare it with the one that was.",
@@ -94,7 +94,7 @@ public sealed class NoteWriter(AnthropicClient? client, ILogger<NoteWriter> log)
             Rules.RecordChanged => "Stop using this record. Ask the system owner who had access to the database and restore the signed copy.",
             _ => $"Review the record with {analyst}.",
         };
-        var sides = f.Device is null ? $"On paper: {f.Paper}." : $"On paper: {f.Paper}. From the device: {f.Device}.";
+        var sides = f.Device is null ? $"On paper: {f.Paper}." : $"On paper: {f.Paper}. From the machine: {f.Device}.";
         return $"{f.Title} on sample {s.Id} ({m.Name.ToLowerInvariant()}, batch {s.Batch}). {sides} {f.Detail} Next: {next}";
     }
 }

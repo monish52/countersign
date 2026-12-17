@@ -23,19 +23,19 @@ export default function Samples() {
   )
   return (
     <Page
-      title="Samples"
-      lead="Every sample this lab was given, and where it stands."
-      actions={<Button onClick={() => setAdding(true)}>New sample</Button>}
+      title="Tests"
+      lead="Every test in this lab, and where it stands."
+      actions={<Button onClick={() => setAdding(true)}>Start a new test</Button>}
     >
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <label className="relative w-72">
           <Search size={16} className="absolute top-1/2 left-3 -translate-y-1/2 text-faint" />
           <input
             type="search"
-            aria-label="Search samples"
+            aria-label="Search tests"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Sample, product, batch or person"
+            placeholder="Number, product, batch or person"
             className="field pl-9! placeholder:text-faint"
           />
         </label>
@@ -51,13 +51,13 @@ export default function Samples() {
         ))}
       </div>
       {list.length === 0 ? (
-        <Empty title="No samples match">Try a shorter search, or show all.</Empty>
+        <Empty title="No tests match">Try a shorter search, or show all.</Empty>
       ) : (
         <div className="card overflow-x-auto">
           <table className="w-full text-left text-[15px]">
             <thead className="text-sm text-soft">
               <tr className="border-b border-line">
-                {['Sample', 'Product', 'Test', 'Tested by', 'Added', 'Status', 'Problems'].map((h) => (
+                {['Number', 'Product', 'Test', 'Tested by', 'Started', 'Status', 'Problems'].map((h) => (
                   <th key={h} className="px-4 py-2.5 font-medium whitespace-nowrap">
                     {h}
                   </th>

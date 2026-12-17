@@ -19,6 +19,7 @@ public static class BoxEndpoints
     {
         var admin = me.IsInRole(Roles.Admin);
         using var c = db.Open();
+        var machines = Report.Machines(c).ToLookup(m => m.BoxId);
         return c.Query<BoxRow>("SELECT * FROM boxes ORDER BY id")
             .ToList()
             .Select(b => new
@@ -31,7 +32,11 @@ public static class BoxEndpoints
                 b.LastSeen,
                 enrolCode = admin ? b.EnrolCode : null, // whoever holds it can register a key of their own
                 fingerprint = b.PublicKey is null ? null : EventChain.Sha(Convert.FromBase64String(b.PublicKey))[..16],
-                recent = Views.Events(c, c.Query<BoxEvent>("SELECT * FROM events WHERE boxId = @Id ORDER BY seq DESC LIMIT 8", new { b.Id }).ToList()),
+                machines = machines[b.Id].ToList(),
+                recent = Views.Events(
+                    c,
+                    c.Query<BoxEvent>("SELECT * FROM events WHERE boxId = @Id AND type <> 'temperature' ORDER BY seq DESC LIMIT 8", new { b.Id }).ToList()
+                ),
             })
             .ToList();
     }
@@ -88,7 +93,7 @@ public static class BoxEndpoints
                 Comparison.Run(c, sampleId, Clock.Now());
             var outcome =
                 problems.Count == 0 ? $"All {count} signatures fit." : $"{problems.Count} {(problems.Count == 1 ? "problem" : "problems")} in {count} records.";
-            Audit.Add(c, me.Me().Name, "Device log checked", id, outcome);
+            Audit.Add(c, me.Me().Name, "Box records checked", id, outcome);
             return new
             {
                 count,

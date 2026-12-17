@@ -101,7 +101,7 @@ public static class Comparison
             Rules.LateRecord,
             Severity.Critical,
             Needs.Device,
-            "A device record arrived after the sign-off",
+            "A record arrived after the sign-off",
             when,
             null,
             e.Step,
@@ -144,7 +144,7 @@ public static class Comparison
                     """,
                     row
                 );
-                Audit.Add(c, "Countersign", "Problem raised", sampleId, $"{f.Title}. Paper: {f.Paper ?? "-"}. Device: {f.Device ?? "-"}.", at);
+                Audit.Add(c, "Countersign", "Problem raised", sampleId, Raised(f), at);
             }
             else if (was.Status is "withdrawn" || (was.Status is "open" && was.Severity != row.severity))
             {
@@ -166,7 +166,7 @@ public static class Comparison
         {
             // Kept, not deleted: in a lab, "there was a question here" is part of the record.
             c.Execute("UPDATE findings SET status = 'withdrawn' WHERE id = @Id", new { f.Id });
-            Audit.Add(c, "Countersign", "Problem withdrawn", sampleId, $"{f.Title}. The newest sheet and the device records agree on this.", at);
+            Audit.Add(c, "Countersign", "Problem withdrawn", sampleId, $"{f.Title}. The newest sheet and the machine records agree on this.", at);
         }
     }
 
@@ -272,7 +272,7 @@ public static class Comparison
                         Rules.RecordChanged,
                         Severity.Critical,
                         Needs.Device,
-                        "A device record was changed after it was signed",
+                        "A record was changed after it was signed",
                         "Someone edited the stored record or its photo. The box's signature no longer fits it.",
                         null,
                         e.Step,
@@ -346,4 +346,15 @@ public static class Comparison
                     .Select(Checker.Number)
                     .OfType<double>(),
             ];
+
+    /// <summary>What the audit trail says about a new problem. A typed number is never called a machine's.</summary>
+    static string Raised(Finding f)
+    {
+        var text = $"{f.Title}.";
+        if (f.Paper is not null)
+            text += $" Paper: {f.Paper}.";
+        if (f.Device is not null && f.Events.Length > 0)
+            text += $" Machine: {f.Device}.";
+        return text;
+    }
 }

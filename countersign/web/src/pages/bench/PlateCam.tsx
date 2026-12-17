@@ -1,7 +1,7 @@
 import { Camera, Video, VideoOff } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
-import { type Step, when } from '../../api'
+import { type Step, onDay } from '../../api'
 import { Button, useToast } from '../../ui'
 import { type Act, Slider, Station } from './parts'
 
@@ -122,7 +122,7 @@ export function PlateCam({
       help={
         ready && opened < ready ? (
           <span className="text-warn">
-            This plate needs {minHours} hours of warmth. It is ready on {when(ready)}. A photo before then will be marked as too soon.
+            This plate needs {minHours} hours of warmth. It is ready {onDay(ready)}. A photo before then will be marked as too soon.
           </span>
         ) : (
           'Choose how much grew. The box stamps the photo with its own clock and signs it, so nobody can swap it later.'

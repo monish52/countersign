@@ -30,33 +30,36 @@ export default function Guide({ onClose }: { onClose: () => void }) {
   const [at, setAt] = useState(() => Number(sessionStorage.getItem('guide-step') ?? 0))
   const go = useNavigate()
   const samples = useGet<SampleLine[]>('/samples').data ?? []
-  const hidden = samples.find((s) => s.methodId === 'strength' && s.status === 'review')
-  const plate = samples.find((s) => s.methodId === 'germs' && s.status === 'review')
-  const fresh = samples.find((s) => s.methodId === 'water' && s.status === 'waiting') ?? samples.find((s) => s.status === 'waiting')
+  const find = (method: string, ...status: string[]) => samples.filter((s) => s.methodId === method && status.includes(s.status))
+  const page = (kind: string, s?: SampleLine) => (s ? `/${kind}/${s.id}` : `/${kind}`)
+  const glove = find('leak', 'review')[0]
+  const missing = find('air-plate', 'review')[0]
+  // The plate that has been warm long enough is the one with the most behind it.
+  const plate = find('air-plate', 'testing').sort((a, b) => b.eventCount - a.eventCount)[0]
 
   const steps = [
     {
-      title: 'The problem',
-      text: 'Medicine labs still write results by hand. The month below holds honest mistakes and planted cheats. Each square is one lab sheet.',
+      title: 'A month in the lab',
+      text: 'Most readings here came straight from a machine, so nobody could mistype them. Each square is one test. The red ones had a problem.',
       to: '/',
       spot: 'month',
     },
     {
-      title: 'A sheet that looks perfect',
-      text: 'On paper this sample passed. Follow the rows: the machine had already failed it once, and nobody wrote that down.',
-      to: hidden ? `/samples/${hidden.id}` : '/samples',
-      spot: 'hidden',
+      title: 'The result nobody mentioned',
+      text: 'This glove failed its leak test, then passed on a second try. Only the pass was used, and nobody said why. Both are kept here.',
+      to: page('samples', glove),
+      spot: 'left-out',
     },
     {
-      title: 'The photo can count',
-      text: 'The sheet says 2 colonies. The signed photo shows many more, and each one is circled.',
-      to: plate ? `/samples/${plate.id}` : '/samples',
-      spot: 'mismatch',
+      title: 'A plate that was never in the room',
+      text: 'Somebody typed a count for this plate. But nobody collected it, and no camera saw it. US inspectors described a case like this at a real factory.',
+      to: page('samples', missing),
+      spot: 'problem',
     },
     {
-      title: 'Now try to cheat it',
-      text: 'Do the bench work. Each weight prints a sticker. Leave one off, print your own, or peel it away and write any number you like.',
-      to: fresh ? `/bench/${fresh.id}` : '/bench',
+      title: 'Do a test yourself',
+      text: 'This plate has been warm for three days and is ready to count. Photograph it and sign. You type nothing but your PIN.',
+      to: page('bench', plate),
       spot: 'step',
     },
     {
@@ -66,8 +69,8 @@ export default function Guide({ onClose }: { onClose: () => void }) {
       spot: 'decide',
     },
     {
-      title: 'Try to cheat the database',
-      text: 'Change a stored reading so it matches the paper. Then check the signatures.',
+      title: 'Try to change the past',
+      text: 'Change a stored reading, as somebody with the database password could. Then check the signatures.',
       to: '/boxes',
       spot: 'tamper',
     },

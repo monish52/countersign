@@ -130,7 +130,7 @@ public sealed class DirectChecker
                 _ => "A reading was not used, with a reason",
             };
             var detail =
-                why is null ? "Ask the analyst what happened to it."
+                why is null ? $"It said {Show(e, step)} at {input.ToLocal(e.At):HH:mm}. Ask the analyst what happened to it."
                 : wouldFail ? $"With it, the result is outside the limit of {method.LimitText}. {why.By} gave the reason \"{why.Reason}\"."
                 : $"{why.By} gave the reason \"{why.Reason}\".";
             Add(

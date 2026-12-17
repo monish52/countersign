@@ -6,10 +6,11 @@ import { signIn, usePeople } from '../api'
 import { Face, Mark } from '../Shell'
 import { Button } from '../ui'
 
+/** Three readings as they arrive. The middle one failed, and nobody said why it was left out. */
 const story = [
-  { paper: '50.12 mg', device: '50.12', unit: 'mg', ok: true },
-  { paper: '2 colonies', device: '17', unit: 'colonies', ok: false },
-  { paper: '99.6 %', device: '99.6', unit: '%', ok: true },
+  { machine: 'pH meter', value: '5.02', unit: 'pH', ok: true, label: 'Used' },
+  { machine: 'Glove leak tester', value: '88.4', unit: 'Pa', ok: false, label: 'No reason given' },
+  { machine: 'Glove leak tester', value: '11.2', unit: 'Pa', ok: true, label: 'Used' },
 ]
 
 export default function SignInPage() {
@@ -42,42 +43,35 @@ export default function SignInPage() {
           Countersign
         </div>
         <div>
-          <h1 className="max-w-[14ch] text-[clamp(40px,4.6vw,66px)] leading-[1.02] font-semibold">
-            The paper has to agree with the machine.
+          <h1 className="max-w-[15ch] text-[clamp(40px,4.6vw,66px)] leading-[1.02] font-semibold">
+            Every reading, straight from the machine.
           </h1>
-          <div className="mt-12 max-w-[560px] space-y-3">
+          <ul className="mt-12 max-w-[560px] space-y-3">
             {story.map((s, i) => (
-              <div key={i} className="grid grid-cols-[1fr_56px_1fr] items-center">
-                <motion.div
-                  initial={{ opacity: 0, x: -24 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: 0.15 + i * 0.35 }}
-                  className="paper px-5 py-2.5 font-hand text-xl"
-                >
-                  {s.paper}
-                </motion.div>
-                <motion.div
-                  initial={{ scale: 0 }}
-                  animate={{ scale: 1 }}
-                  transition={{ delay: 0.55 + i * 0.35, type: 'spring', stiffness: 420, damping: 18 }}
-                  className={`mx-auto grid size-8 place-items-center rounded-full ${s.ok ? 'bg-ok' : 'bg-bad'}`}
-                >
-                  {s.ok ? <Check size={17} /> : <X size={17} />}
-                </motion.div>
-                <motion.div
-                  initial={{ opacity: 0, x: 24 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: 0.3 + i * 0.35 }}
-                  className="rounded-xl border border-glass-line bg-glass-2 px-5 py-3"
-                >
-                  <span className="digits text-xl">{s.device}</span> <span className="text-sm text-digit-dim">{s.unit}</span>
-                </motion.div>
-              </div>
+              <motion.li
+                key={i}
+                initial={{ opacity: 0, x: -24 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.15 + i * 0.35 }}
+                className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 rounded-xl border border-glass-line bg-glass-2 px-5 py-3.5"
+              >
+                <span>
+                  <span className="block text-sm text-digit-dim">{s.machine}</span>
+                  <span className="digits text-2xl">{s.value}</span> <span className="text-sm text-digit-dim">{s.unit}</span>
+                </span>
+                <span className="flex items-center gap-2 text-[15px]">
+                  {s.label}
+                  <span className={`grid size-7 place-items-center rounded-full ${s.ok ? 'bg-ok' : 'bg-bad'}`}>
+                    {s.ok ? <Check size={15} /> : <X size={15} />}
+                  </span>
+                </span>
+              </motion.li>
             ))}
-          </div>
+          </ul>
         </div>
         <p className="max-w-[52ch] text-[#b9c7c1]">
-          A small box on the lab bench signs what really happened. Countersign compares it with the handwriting. A person decides.
+          A small box plugs into the lab's machines and records each reading as it happens. A quality officer sees them all, including the
+          ones nobody used, and decides.
         </p>
       </section>
       <main className="grid place-items-center p-8">
