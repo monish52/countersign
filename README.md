@@ -2,6 +2,8 @@
 
 Three working products that share one idea: **a signed record of what really happened.**
 
+**Start at the [front page](https://countersign-hazel.vercel.app).** It wakes the live demos while you read.
+
 | Product | What it does | Status | Try it |
 |---|---|---|---|
 | **[Countersign](countersign/README.md)** | Compares handwritten lab sheets with signed records from the bench, and shows a quality officer every place they disagree | **The business. Start here** | [Open](https://countersign-3ydw.onrender.com) |
