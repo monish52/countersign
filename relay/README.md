@@ -65,6 +65,6 @@ Planning ahead was quicker than "urgent first" on 38 of the 40 days. On a longer
 dotnet test
 ```
 
-26 tests check that no tube is lost, no station is overfilled, nothing runs on a broken machine, the planner can't see the future, a held batch really stops, and a restart loses nothing.
+27 tests check that no tube is lost, no station is overfilled, nothing runs on a broken machine, the planner can't see the future, a held batch really stops, and a restart loses nothing.
 
 [ENGINEERING.md](ENGINEERING.md) lists what was left out on purpose, why, and what production would need.

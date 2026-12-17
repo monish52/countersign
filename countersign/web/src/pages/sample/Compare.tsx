@@ -50,7 +50,12 @@ export function Row({
   const sticker = stickers.find((s) => fields.some((f) => f.key === s.field))
   const state = !hasSheet || waiting ? 'wait' : broken ? 'bad' : main.length ? 'ok' : 'wait'
   return (
-    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: at * 0.09 }}>
+    <motion.div
+      data-guide={broken ? 'mismatch' : undefined}
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: at * 0.09 }}
+    >
       <h3 className="mb-1.5 font-sans text-[13px] tracking-normal text-soft">{label}</h3>
       <div className="grid grid-cols-[1fr_64px_1fr] items-center">
         {hasSheet && sticker ? (
@@ -75,7 +80,7 @@ export function Row({
         </div>
       </div>
       {extra.map((e) => (
-        <div key={refOf(e)} className="mt-2 grid grid-cols-[1fr_64px_1fr] items-center">
+        <div key={refOf(e)} data-guide="hidden" className="mt-2 grid grid-cols-[1fr_64px_1fr] items-center">
           <div className="rounded-md border-2 border-dashed border-bad/60 px-4 py-3 text-[15px] text-bad">
             {prints.some((p) => p.boxId === e.boxId && p.value === e.seq)
               ? `Sticker ${e.seq} was printed, but isn't here`

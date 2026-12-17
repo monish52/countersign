@@ -124,6 +124,7 @@ function BoxCard({ box: b, admin }: { box: BenchBox; admin: boolean }) {
                   </span>
                   {practice && e.value !== undefined && e.value !== null && e.type !== 'photo' && e.type !== 'label' ? (
                     <button
+                      data-guide="tamper"
                       onClick={() => setTarget(e)}
                       className="flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[13px] text-[#ffb4a8] hover:bg-glass-2"
                     >

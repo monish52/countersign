@@ -202,26 +202,28 @@ function Detail({ f }: { f: FindingLine }) {
                 Draft the note for me
               </Button>
             )}
-            {canDecide ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <Button look="bad" onClick={() => setAsk('yes')}>
-                  <Check size={16} />
-                  It's a real problem
-                </Button>
-                <Button look="plain" onClick={() => setAsk('no')}>
-                  <X size={16} />
-                  Clear it, with a reason
-                </Button>
-                <Link
-                  to={`/samples/${f.sampleId}`}
-                  className="ml-auto flex items-center gap-1.5 text-sm font-medium text-pen hover:underline"
-                >
-                  Whole record <ArrowRight size={15} />
-                </Link>
-              </div>
-            ) : (
-              <HandOver>a quality officer decides whether this problem is real.</HandOver>
-            )}
+            <div data-guide="decide">
+              {canDecide ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button look="bad" onClick={() => setAsk('yes')}>
+                    <Check size={16} />
+                    It's a real problem
+                  </Button>
+                  <Button look="plain" onClick={() => setAsk('no')}>
+                    <X size={16} />
+                    Clear it, with a reason
+                  </Button>
+                  <Link
+                    to={`/samples/${f.sampleId}`}
+                    className="ml-auto flex items-center gap-1.5 text-sm font-medium text-pen hover:underline"
+                  >
+                    Whole record <ArrowRight size={15} />
+                  </Link>
+                </div>
+              ) : (
+                <HandOver>a quality officer decides whether this problem is real.</HandOver>
+              )}
+            </div>
           </>
         )}
       </div>

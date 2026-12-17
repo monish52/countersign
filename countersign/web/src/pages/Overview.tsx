@@ -164,7 +164,7 @@ function Month({ samples, days }: { samples: SampleLine[]; days: number }) {
   })
   const bad = (s: SampleLine) => s.openCount + s.confirmedCount > 0
   return (
-    <div className="mt-8">
+    <div className="mt-8" data-guide="month">
       <div className="flex min-h-[132px] items-end gap-[3px] border-b border-line pb-1" onMouseLeave={() => setTip(null)}>
         {columns.map((c, i) => (
           <div key={c.key} className="flex min-w-0 flex-1 flex-col-reverse items-center gap-[3px]">

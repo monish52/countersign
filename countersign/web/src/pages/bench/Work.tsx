@@ -80,6 +80,7 @@ export function Work({ id }: { id: string }) {
                   <button
                     onClick={() => setAt(s.key)}
                     aria-current={here ? 'step' : undefined}
+                    data-guide={here ? 'step' : undefined}
                     className={`flex w-full items-start gap-3 rounded-xl border px-3.5 py-3 text-left transition-colors ${here ? 'border-ink bg-white' : 'border-line bg-card hover:border-ink/40'}`}
                   >
                     <span
