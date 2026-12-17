@@ -230,12 +230,12 @@ function OldSheet({ id }: { id: number | null }) {
 
 /** A missing record may only be late. This says so when the box has gone quiet. */
 function QuietBox({ ids }: { ids: string[] }) {
-  const boxes = useGet<BenchBox[]>('/boxes').data
+  const { data: boxes, dataUpdatedAt } = useGet<BenchBox[]>('/boxes')
   useEffect(() => {
     const t = setInterval(() => queries.invalidateQueries({ queryKey: ['/boxes'] }), 4000)
     return () => clearInterval(t)
   }, [])
-  const quiet = boxes?.find((b) => ids.includes(b.id) && b.lastSeen && Date.now() - b.lastSeen > 12_000)
+  const quiet = boxes?.find((b) => ids.includes(b.id) && b.lastSeen && dataUpdatedAt - b.lastSeen > 12_000)
   if (!quiet) return null
   return (
     <p className="mb-5 flex items-center gap-2.5 rounded-xl bg-warn-bg px-4 py-3 text-[#5d4310]">

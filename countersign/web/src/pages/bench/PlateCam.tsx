@@ -1,7 +1,7 @@
 import { Camera, Video, VideoOff } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
-import type { Step } from '../../api'
+import { type Step, when } from '../../api'
 import { Button, useToast } from '../../ui'
 import { type Act, Slider, Station } from './parts'
 
@@ -48,12 +48,17 @@ export function PlateCam({
   act,
   onCounted,
   next,
+  warmFrom,
+  minHours = 0,
 }: {
   id: string
   step: Step
   act: Act
   onCounted: (n: number) => void
   next: () => void
+  /** When the plate went into the incubator, and how long it has to stay. */
+  warmFrom?: number
+  minHours?: number
 }) {
   const [n, setN] = useState(6),
     [flash, setFlash] = useState(0),
@@ -63,6 +68,8 @@ export function PlateCam({
     plate = useRef<SVGSVGElement>(null)
   const [seed] = useState(() => 1 + Math.floor(Math.random() * 1e6))
   const say = useToast()
+  const [opened] = useState(() => Date.now())
+  const ready = warmFrom ? warmFrom + minHours * 3_600_000 : undefined
   useEffect(() => {
     if (!real) return
     let stream: MediaStream | undefined,
@@ -112,10 +119,18 @@ export function PlateCam({
   return (
     <Station
       title={step.label}
-      help="Choose how much grew. The box stamps the photo with its own clock and signs it, so nobody can swap it later."
+      help={
+        ready && opened < ready ? (
+          <span className="text-warn">
+            This plate needs {minHours} hours of warmth. It is ready on {when(ready)}. A photo before then will be marked as too soon.
+          </span>
+        ) : (
+          'Choose how much grew. The box stamps the photo with its own clock and signs it, so nobody can swap it later.'
+        )
+      }
       controls={
         <>
-          {!real && <Slider label="Colonies on the plate" min={0} max={40} step={1} value={n} onChange={setN} show={String(n)} />}
+          {!real && <Slider label="Spots on the plate" min={0} max={40} step={1} value={n} onChange={setN} show={String(n)} />}
           <Button look="plain" onClick={() => setReal(!real)}>
             {real ? <VideoOff size={15} /> : <Video size={15} />}
             {real ? 'Use the practice plate' : 'Use my camera'}
@@ -131,7 +146,7 @@ export function PlateCam({
         {real ? (
           <video ref={video} autoPlay muted playsInline className="aspect-square w-full rounded-lg object-cover" />
         ) : (
-          <svg ref={plate} viewBox="0 0 200 200" role="img" aria-label={`A plate with ${n} colonies`}>
+          <svg ref={plate} viewBox="0 0 200 200" role="img" aria-label={`A plate with ${n} spots`}>
             <circle cx="100" cy="100" r="97" fill="#c4cbc6" />
             <circle cx="100" cy="100" r="91" fill="#ddc181" />
             {spots(n, seed).map((p, i) => (

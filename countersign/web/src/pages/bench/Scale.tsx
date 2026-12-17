@@ -4,7 +4,22 @@ import type { BoxLive, Step } from '../../api'
 import { Button } from '../../ui'
 import { type Act, Slider, Station } from './parts'
 
-export function Scale({ id, step, live, act, next }: { id: string; step: Step; live: BoxLive | null; act: Act; next: () => void }) {
+export function Scale({
+  id,
+  step,
+  live,
+  act,
+  next,
+  byItself,
+}: {
+  id: string
+  step: Step
+  live: BoxLive | null
+  act: Act
+  next: () => void
+  /** For a test without paper: the box records the weight as soon as it is steady. */
+  byItself?: boolean
+}) {
   const decimals = step.unit === 'g' ? 4 : 2
   const [typical] = useState(() => step.typical * (1 + (Math.random() - 0.5) * 0.004))
   const [amount, setAmount] = useState(100)
@@ -19,7 +34,7 @@ export function Scale({ id, step, live, act, next }: { id: string; step: Step; l
 
   const place = async (v = weight) => {
     setOn(true)
-    await act('scale/place', { sampleId: id, step: step.key, value: v, unit: step.unit, decimals })
+    await act('scale/place', { sampleId: id, step: step.key, value: v, unit: step.unit, decimals, byItself })
   }
   const off = async () => {
     setOn(false)
@@ -40,7 +55,7 @@ export function Scale({ id, step, live, act, next }: { id: string; step: Step; l
   }, [amount]) // eslint-disable-line react-hooks/exhaustive-deps
   // Tells the box which sample and step the next weight belongs to, so it can also name a weight nobody saved.
   useEffect(() => {
-    act('scale/work', { sampleId: id, step: step.key })
+    act('scale/work', { sampleId: id, step: step.key, byItself })
     return () => {
       act('scale/clear')
     }
@@ -50,10 +65,14 @@ export function Scale({ id, step, live, act, next }: { id: string; step: Step; l
     <Station
       title={step.label}
       help={
-        <>
-          {step.help} Drag the dish onto the scale, wait for it to settle, then save. The box prints a sticker with the weight on it. Take
-          it off without saving and the box notices that too.
-        </>
+        byItself ? (
+          `${step.help} Put the dish on the scale. Once the weight is steady, the box records it.`
+        ) : (
+          <>
+            {step.help} Drag the dish onto the scale, wait for it to settle, then save. The box prints a sticker with the weight on it. Take
+            it off without saving and the box notices that too.
+          </>
+        )
       }
       controls={
         real ? (
@@ -76,9 +95,11 @@ export function Scale({ id, step, live, act, next }: { id: string; step: Step; l
                 <Button look="plain" onClick={off}>
                   Take it off
                 </Button>
-                <Button onClick={save} busy={busy} disabled={!settled}>
-                  Save the weight
-                </Button>
+                {!byItself && (
+                  <Button onClick={save} busy={busy} disabled={!settled}>
+                    Save the weight
+                  </Button>
+                )}
               </>
             ) : (
               <Button onClick={() => place()}>Put it on the scale</Button>
@@ -99,7 +120,7 @@ export function Scale({ id, step, live, act, next }: { id: string; step: Step; l
               <span className="digits text-[34px] leading-none">{s ? s.value.toFixed(s.unit === 'g' ? 4 : 2) : '-.--'}</span>
               <span className="ml-2 font-mono text-digit-dim">{s?.unit}</span>
               <span className={`mt-1.5 block text-left font-mono text-[12px] ${on && s?.stable ? 'text-digit' : 'text-digit-dim'}`}>
-                {on ? (s?.stable ? 'STEADY' : 'SETTLING') : 'READY'}
+                {on ? (s?.stable ? (byItself ? 'STEADY, RECORDED' : 'STEADY') : 'SETTLING') : 'READY'}
               </span>
             </div>
           </div>

@@ -14,7 +14,7 @@ export type Field = {
   step?: string
   required: boolean
 }
-export type Step = { key: string; label: string; eventType: string; unit?: string; help: string; typical: number }
+export type Step = { key: string; label: string; eventType: string; unit?: string; help: string; typical: number; machine?: string }
 export type Method = {
   id: string
   name: string
@@ -25,6 +25,8 @@ export type Method = {
   high?: number
   resultUnit: string
   formula?: string
+  onPaper: boolean
+  warming?: { from: string; until: string; minHours: number; low: number; high: number }
   steps: Step[]
   fields: Field[]
 }
@@ -43,6 +45,10 @@ export type SampleLine = {
   openCount: number
   confirmedCount: number
   eventCount: number
+  onPaper: boolean
+  finishedBy?: string
+  finishedAt?: number
+  result?: number
 }
 export type Box = { x: number; y: number; w: number; h: number }
 export type Entry = {
@@ -65,6 +71,7 @@ export type BoxEvent = {
   value?: number
   unit?: string
   photoSha?: string
+  machine?: string
   spots?: Box[]
   hash: string
   prevHash: string
@@ -101,10 +108,15 @@ export type AuditLine = {
   hash: string
 }
 export type Sheet = { id: number; reader: string; readMs: number; uploadedBy: string; uploadedAt: number; sha: string }
+export type NotUsed = { boxId: string; seq: number; reason: string; setBy: string; setAt: number }
+export type TypedIn = { step: string; value: number; typedBy: string; typedAt: number }
+export type Direct = { result?: number; passes: boolean; used: string[]; missing: string[]; notUsed: NotUsed[]; typed: TypedIn[] }
 export type SampleFull = {
   sample: SampleLine & { decisionNote?: string }
   analyst: string
   method: Method
+  /** For a test without paper: how its readings stand right now. */
+  direct?: Direct
   sheet?: Sheet
   earlierSheets: { id: number; uploadedBy: string; uploadedAt: number }[]
   entries: Entry[]
@@ -154,7 +166,10 @@ export type BoxLive = {
   problem?: string
   printer?: boolean
   scale: { value: number; stable: boolean; unit: string; text: string; real: boolean }
+  machines: MachineView[]
 }
+/** One machine plugged into the box, and the last thing it said. */
+export type MachineView = { id: string; name: string; wayIn: 'port' | 'file' | 'camera'; lastAt?: number; lastText?: string }
 
 const store = {
   get: () => sessionStorage.getItem('token') ?? '',
@@ -201,7 +216,7 @@ export const get = async <T>(path: string): Promise<T> => {
   if (path === '/people') zone = (answer as Lab).timeZone
   return answer
 }
-export const send = async <T>(method: 'POST' | 'PUT', path: string, v?: unknown): Promise<T> => {
+export const send = async <T>(method: 'POST' | 'PUT' | 'DELETE', path: string, v?: unknown): Promise<T> => {
   const text = await (await call(`/api${path}`, { method, body: v instanceof FormData ? v : v === undefined ? undefined : body(v) })).text()
   return (text ? JSON.parse(text) : undefined) as T
 }
@@ -289,7 +304,7 @@ export function useBox(url?: string) {
     source.onerror = () => setLost(true)
     return () => source.close()
   }, [url])
-  const ask = async (path: string, v: unknown = {}) => {
+  const raw = async <T>(path: string, v: unknown = {}): Promise<T> => {
     // A box on the desk never sees the sign-in. A box beside the server is reached through it, and the server asks who it is.
     const who: Record<string, string> = url ? {} : { authorization: `Bearer ${store.get()}` }
     const r = await fetch(`${url}/box/${path}`, {
@@ -301,11 +316,14 @@ export function useBox(url?: string) {
     })
     if (!r.ok) throw new Refused((await r.json().catch(() => null))?.message ?? 'The box refused that.')
     const text = await r.text()
+    return (text ? JSON.parse(text) : []) as T
+  }
+  const ask = async (path: string, v: unknown = {}) => {
     // A saved weight comes back with the sticker it printed, so the answer is always a list of records.
-    const got = text ? (JSON.parse(text) as BoxEvent | BoxEvent[]) : []
+    const got = await raw<BoxEvent | BoxEvent[]>(path, v)
     return Array.isArray(got) ? got : got.seq ? [got] : []
   }
-  return { live: lost ? null : live, lost, ask }
+  return { live: lost ? null : live, lost, ask, raw }
 }
 
 /** The name a finding uses for a record: "BOX-01:12". */

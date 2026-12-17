@@ -10,7 +10,8 @@ export function BoxStrip({
 }: {
   live: BoxLive | null
   onNetwork: (on: boolean) => void
-  onPrinter: (on: boolean) => void
+  /** Only a test kept on paper prints stickers. */
+  onPrinter?: (on: boolean) => void
 }) {
   if (!live)
     return (
@@ -45,7 +46,7 @@ export function BoxStrip({
         Scale says <span className="digits whitespace-pre">{live.scale.text}</span>
       </span>
       <span className="ml-auto" />
-      {live.printer !== undefined && (
+      {live.printer !== undefined && onPrinter && (
         <Button look="glass" onClick={() => onPrinter(!live.printer)}>
           {live.printer ? (
             <>

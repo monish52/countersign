@@ -26,7 +26,7 @@ export function Scanner({ id, step, act, next }: { id: string; step: Step; act: 
   return (
     <Station
       title={step.label}
-      help="Point the scanner at the label. If nobody scans it, the sheet will claim a test that has no sample."
+      help="Point the scanner at the label. Without a scan, nothing shows that this sample was ever here."
       controls={
         <Button onClick={scan} busy={busy}>
           Scan the label

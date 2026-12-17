@@ -51,6 +51,10 @@ public sealed class SampleLine
     public int OpenCount { get; set; }
     public int ConfirmedCount { get; set; }
     public int EventCount { get; set; }
+    public bool OnPaper { get; set; }
+    public string? FinishedBy { get; set; }
+    public long? FinishedAt { get; set; }
+    public double? Result { get; set; }
 }
 
 public sealed class FindingLine
@@ -118,6 +122,8 @@ public static class Views
             m.High,
             m.ResultUnit,
             m.Formula,
+            onPaper = Methods.OnPaper.Contains(m),
+            m.Warming,
             steps = m.Steps,
             fields = m.Fields.Select(f => new
             {

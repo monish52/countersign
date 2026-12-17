@@ -5,3 +5,5 @@ wwwroot/
 *.user
 *.tsbuildinfo
 .env*
+test-results/
+playwright-report/

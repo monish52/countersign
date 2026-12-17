@@ -74,7 +74,7 @@ app.MapGet("/box/machines", (IEnumerable<IMachine> machines, ScaleWatcher scale)
 app.MapPost("/box/work", (Work w, Bench bench) => bench.Set(w.SampleId, w.Step, w.Type));
 
 // Server-sent events: one long answer the page listens to, so the scale display moves as the scale does.
-app.MapGet("/box/live", async (HttpContext http, BoxState box, ScaleWatcher scale, CancellationToken ct) =>
+app.MapGet("/box/live", async (HttpContext http, BoxState box, ScaleWatcher scale, IEnumerable<IMachine> machines, CancellationToken ct) =>
 {
     http.Response.ContentType = "text/event-stream";
     http.Response.Headers.CacheControl = "no-cache";
@@ -83,7 +83,7 @@ app.MapGet("/box/live", async (HttpContext http, BoxState box, ScaleWatcher scal
         for (var (last, quiet) = ("", 0); !ct.IsCancellationRequested; quiet++)
         {
             // Sent when something changed, and every 10 seconds anyway, so nothing in between decides the line is dead.
-            var now = JsonSerializer.Serialize(Snapshot(box, scale), JsonSerializerOptions.Web);
+            var now = JsonSerializer.Serialize(Snapshot(box, scale, machines), JsonSerializerOptions.Web);
             if (now != last || quiet >= 60)
             {
                 await http.Response.WriteAsync($"data: {now}\n\n", ct);
@@ -98,7 +98,7 @@ app.MapGet("/box/live", async (HttpContext http, BoxState box, ScaleWatcher scal
 
 app.MapPost("/box/scan", (Work w, BoxState box) => box.Record(EventTypes.Scan, w.SampleId, w.Step, unit: w.Place));
 app.MapPost("/box/plate-label", (Work w, BoxState box) => box.Record(EventTypes.PlateLabel, w.SampleId, w.Step));
-app.MapPost("/box/scale/work", (Work w, ScaleWatcher scale) => scale.WorkingOn(w.SampleId, w.Step));
+app.MapPost("/box/scale/work", (Work w, ScaleWatcher scale) => scale.WorkingOn(w.SampleId, w.Step, w.ByItself));
 app.MapPost("/box/scale/clear", () => (scaleLink as PracticeScale)?.TakeOff()); // a real scale is cleared by hand
 app.MapPost("/box/scale/save", (Work w, ScaleWatcher scale) => scale.Save(w.SampleId, w.Step));
 app.MapPost("/box/sticker", (Reprint r, BoxState box) => box.Print(r.Seq));
@@ -110,7 +110,7 @@ if (config.GetValue("Practice", false))
     app.MapPost("/box/photo", (Photo p, BoxState box) =>
     {
         var e = box.Record(EventTypes.Photo, p.SampleId, p.Step, photo: PhotoStamp.Add(PictureOf(p), Stamp(p.SampleId, box)), machine: "CAM-01");
-        plateCamera.Took($"A photo of {p.SampleId}");
+        plateCamera.Took("A photo of a plate");
         return e;
     });
 
@@ -153,7 +153,7 @@ if (config.GetValue("Practice", false))
             throw new BoxRefused("A real scale is connected. Put the sample on it.");
         if (p.Decimals is < 0 or > 4 || p.Unit is not ("mg" or "g") || !(Math.Abs(p.Value) <= 1_000_000))
             throw new BoxRefused("No scale shows a weight like that.");
-        scale.WorkingOn(p.SampleId, p.Step);
+        scale.WorkingOn(p.SampleId, p.Step, p.ByItself);
         practice.Put(p.Value, p.Unit, p.Decimals);
     });
     app.MapPost("/box/run", (Run r, BoxState box) => box.RecordAndPrint(EventTypes.Run, r.SampleId, r.Step, Math.Round(r.Value, 1), "%", "HPLC-01"));
@@ -219,7 +219,7 @@ static byte[] PictureOf(Photo p) =>
 
 static string Stamp(string sampleId, BoxState box) => $"{sampleId}  {DateTime.Now:yyyy-MM-dd HH:mm:ss}  {box.BoxId}";
 
-static object Snapshot(BoxState box, ScaleWatcher scale)
+static object Snapshot(BoxState box, ScaleWatcher scale, IEnumerable<IMachine> machines)
 {
     var (line, text) = scale.Reading;
     return new
@@ -240,6 +240,7 @@ static object Snapshot(BoxState box, ScaleWatcher scale)
             text,
             real = scale.IsReal,
         },
+        machines = machines.Select(m => m.View),
     };
 }
 
@@ -247,7 +248,7 @@ namespace Countersign.Box
 {
     /// <param name="Type">The kind of reading this step waits for.</param>
     /// <param name="Place">The code on the door or the machine, scanned together with the plate.</param>
-    public sealed record Work(string SampleId, string Step, string? Type = null, string? Place = null);
+    public sealed record Work(string SampleId, string Step, string? Type = null, string? Place = null, bool ByItself = false);
 
     /// <summary>What a practice machine should give.</summary>
     public sealed record Amount(string SampleId, double Value);
@@ -255,7 +256,7 @@ namespace Countersign.Box
     /// <summary>What was read from a display, until a person says it is right.</summary>
     public sealed record Looked(string SampleId, string Step, double Value, string Unit, byte[] Photo);
 
-    public sealed record Place(string SampleId, string Step, double Value, string Unit, int Decimals);
+    public sealed record Place(string SampleId, string Step, double Value, string Unit, int Decimals, bool ByItself = false);
 
     public sealed record Photo(string SampleId, string Step, string? Image, string? Unit = null);
 

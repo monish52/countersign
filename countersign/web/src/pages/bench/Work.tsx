@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { type BoxEvent, clock, num, type SampleFull, type Step, stickersIn, useBox, useGet, useSetup } from '../../api'
 import { Button, Loading, Page, useToast } from '../../ui'
 import { BoxStrip } from './BoxStrip'
+import { Direct } from './Direct'
 import { Machine } from './Machine'
 import { PlateCam } from './PlateCam'
 import { Scale } from './Scale'
@@ -49,7 +50,7 @@ export function Work({ id }: { id: string }) {
           <span className="font-mono text-lg font-normal text-faint">{id}</span>
         </span>
       }
-      lead={`${d.sample.product}, batch ${d.sample.batch}. ${d.method.plain}`}
+      lead={`${d.sample.product}, ${d.sample.batch}. ${d.method.plain}`}
       actions={
         writing && (
           <Button look="plain" onClick={() => setWriting(false)}>
@@ -59,7 +60,13 @@ export function Work({ id }: { id: string }) {
         )
       }
     >
-      {!writing && <BoxStrip live={box.live} onNetwork={(on) => act('network', { on })} onPrinter={(on) => act('printer', { on })} />}
+      {!writing && (
+        <BoxStrip
+          live={box.live}
+          onNetwork={(on) => act('network', { on })}
+          onPrinter={d.sample.onPaper ? (on) => act('printer', { on }) : undefined}
+        />
+      )}
       {locked ? (
         <p className="card mt-5 p-6 text-soft">
           This sample is signed off, so the bench is closed for it.{' '}
@@ -67,10 +74,12 @@ export function Work({ id }: { id: string }) {
             See the record
           </Link>
         </p>
+      ) : !d.sample.onPaper ? (
+        <Direct d={d} live={box.live} act={act} raw={box.raw} />
       ) : writing ? (
         <Write d={d} events={events} counted={counted} claude={setup.claude} act={act} />
       ) : (
-        <div className="mt-5 grid gap-5 lg:grid-cols-[290px_minmax(0,1fr)]">
+        <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[290px_minmax(0,1fr)]">
           <ol className="space-y-2">
             {d.method.steps.map((s, i) => {
               const done = doneFor(s),

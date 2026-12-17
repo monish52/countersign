@@ -1,0 +1,43 @@
+import { useState } from 'react'
+import type { Step } from '../../api'
+import { Button } from '../../ui'
+
+/** The last way in, for a machine that is broken or has no way out. */
+export function TypeIn({ step, onType }: { step: Step; onType: (value: number) => void }) {
+  const [open, setOpen] = useState(false),
+    [value, setValue] = useState('')
+  if (!open)
+    return (
+      <p className="mt-3 text-sm text-soft">
+        Is the machine not working?{' '}
+        <button onClick={() => setOpen(true)} className="text-pen hover:underline">
+          Type the number instead
+        </button>
+      </p>
+    )
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        onType(Number(value))
+      }}
+      className="card mt-3 flex flex-wrap items-end gap-3 p-4"
+    >
+      <label className="text-sm font-medium">
+        {step.unit ? `What does it say, in ${step.unit}?` : 'What does it say?'}
+        <input
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          inputMode="decimal"
+          className="field mt-1 max-w-44 font-mono"
+          autoFocus
+        />
+      </label>
+      <Button disabled={!value.trim() || Number.isNaN(Number(value))}>Use this number</Button>
+      <Button type="button" look="ghost" onClick={() => setOpen(false)}>
+        Cancel
+      </Button>
+      <p className="w-full text-sm text-warn">It will be marked as typed by hand, because no machine can confirm it.</p>
+    </form>
+  )
+}

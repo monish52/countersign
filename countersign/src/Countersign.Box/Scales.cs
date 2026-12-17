@@ -86,7 +86,8 @@ public sealed class ScaleWatcher(IPortLink link, BoxState box, ILogger<ScaleWatc
     readonly object gate = new();
     (string? SampleId, string? Step) work;
     (double Value, string Unit)? unsaved;
-    bool saved;
+    bool saved,
+        byItself;
     ScaleLine now = new(false, 0, "mg");
     string lastLine = "";
     long? heardAt;
@@ -116,14 +117,15 @@ public sealed class ScaleWatcher(IPortLink link, BoxState box, ILogger<ScaleWatc
     static bool IsEmpty(ScaleLine r) => Math.Abs(r.Value) < 0.001;
 
     /// <summary>The person has moved to this step. Adding more powder in the same step is still the same weighing.</summary>
-    public void WorkingOn(string sampleId, string step)
+    /// <param name="recordByItself">For a test without paper: a steady weight is signed at once, and nobody presses anything.</param>
+    public void WorkingOn(string sampleId, string step, bool recordByItself = false)
     {
         lock (gate)
         {
             if (work == (sampleId, step))
                 return;
             Leave();
-            (work, saved) = ((sampleId, step), false);
+            (work, saved, byItself) = ((sampleId, step), false, recordByItself);
         }
     }
 
@@ -167,7 +169,12 @@ public sealed class ScaleWatcher(IPortLink link, BoxState box, ILogger<ScaleWatc
             (lastLine, now, heardAt) = (line, r, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             if (!r.Stable)
                 return;
-            if (!IsEmpty(r) && !saved)
+            if (!IsEmpty(r) && !saved && byItself && work is { SampleId: { } sample, Step: { } step })
+            {
+                box.Record(EventTypes.Weight, sample, step, r.Value, r.Unit, machine: Machine);
+                saved = true;
+            }
+            else if (!IsEmpty(r) && !saved)
                 unsaved = (r.Value, r.Unit);
             else if (IsEmpty(r))
             {

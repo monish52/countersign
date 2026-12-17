@@ -71,7 +71,8 @@ export function Write({
   const [homemade, setHomemade] = useState<StickerFace | null>(null)
   const [unsigned, setUnsigned] = useState<string[]>([]) // rows whose sticker nobody signed across
   const reasons = useSetup()?.reasons ?? []
-  const signature = `${d.analyst} ${shortDate(Date.now())}`
+  const [today] = useState(() => shortDate(Date.now()))
+  const signature = `${d.analyst} ${today}`
   const flipSign = (row: string) => setUnsigned((u) => (u.includes(row) ? u.filter((x) => x !== row) : [...u, row]))
   const stuck: Record<string, { id: string; face: StickerFace }> = {}
   for (const s of printed) {

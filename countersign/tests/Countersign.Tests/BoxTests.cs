@@ -213,6 +213,23 @@ public sealed class BoxTests : IDisposable
         Assert.Equal(before + 1, box.LastSeq);
     }
 
+    [Fact]
+    public async Task Without_paper_a_steady_weight_signs_itself_once()
+    {
+        var box = await Started();
+        var scale = new ScaleWatcher(new PracticeScale(), box, NullLogger<ScaleWatcher>.Instance);
+        scale.WorkingOn("S-1", "before", recordByItself: true);
+        void Shows(double v, bool steady = true) => scale.Heard("", new(steady, v, "g"));
+        Shows(1.2, steady: false);
+        Assert.Equal(0, box.Waiting);
+        Shows(2.0092);
+        Shows(2.0092); // it stays on the pan, and is still one reading
+        Assert.Equal(1, box.Waiting);
+        Shows(0);
+        Shows(2.0150); // weighed again: that is a second reading, and it counts as one
+        Assert.Equal(2, box.Waiting);
+    }
+
     // ---- The three ways into a machine
 
     static PortMachine Port(BoxState box, Bench bench, Func<string, PortLine?> parse, string id = "PH-01") =>
