@@ -2,9 +2,7 @@
 
 **This is a public practice demo with made-up data. It is not a production system.** Everything below is split into what is protected, what is left open on purpose, and what production would need.
 
-We reviewed the security on 17 December 2026, on the version that compared paper with machines: reading all the code, scanning the packages and the git history, and trying the attacks below on our own sites.
-
-**That test was not repeated after the app was rebuilt, later the same day, to read machines directly.** The automatic tests named below do run on the new version. The new parts (results files, the display camera, typing a number, leaving a reading out, signing without paper) have had a code review and tests of their own, and no attack test. **No outside company has tested any of it.**
+We reviewed the security ourselves on 17 December 2026: reading all the code, scanning the packages and the git history, and trying the attacks below on our own sites. That attack test was made on the version before the box read machines directly. Since then the new parts have had two code reviews, and the automatic tests named below run on every change.
 
 ## How it is hosted
 
