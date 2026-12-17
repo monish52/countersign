@@ -265,6 +265,20 @@ public class DirectTests(ServerFixture server) : IClassFixture<ServerFixture>
     }
 
     [Fact]
+    public async Task Finishing_the_second_test_of_a_batch_clears_the_question_about_the_first()
+    {
+        var meera = await server.As("meera");
+        var ids = new[] { await NewTest(meera, "acidity", "TWO-TESTS"), await NewTest(meera, "acidity", "TWO-TESTS") };
+        var (log, box) = await server.Box();
+        foreach (var id in ids)
+            await Deliver(box, log.Record(EventTypes.Scan, Now, id, "scan"), log.Record(EventTypes.Value, Now, id, "acidity", 5.0, "pH"));
+        await Finish(meera, ids[0]);
+        Assert.Equal("review", Status(await Get(meera, ids[0]))); // the other one is still open
+        await Finish(meera, ids[1]);
+        Assert.Equal(("ready", "ready"), (Status(await Get(meera, ids[0])), Status(await Get(meera, ids[1]))));
+    }
+
+    [Fact]
     public async Task A_test_without_paper_cannot_be_approved_when_its_box_lost_a_record()
     {
         using var fresh = new ServerFixture();

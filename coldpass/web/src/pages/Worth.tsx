@@ -7,12 +7,13 @@ import { Button, Page, useTry } from '../ui'
 const start: Guess = { returnPercent: 1.6, faultsAYear: 0.55, phonePercent: 55 }
 
 export default function Worth() {
-  const { data } = useQuery({
+  const { data, error } = useQuery({
     queryKey: ['compare'],
     queryFn: () => call<CompareState>('/compare'),
     refetchInterval: (q) => (q.state.data?.busy ? 400 : false),
   })
-  const [g, setG] = useState<Guess>(data?.result?.guess ?? start)
+  const [mine, setG] = useState<Guess | null>(null)
+  const g = mine ?? data?.result?.guess ?? start
   const attempt = useTry()
   const run = () =>
     attempt(async () => {
@@ -27,7 +28,7 @@ export default function Worth() {
   return (
     <Page
       title="Is it worth it?"
-      lead="The same made-up months, run four ways. Donations, requests, fridge faults and returned bags are identical. The network isn't told the true demand: its first guess for each site is up to 40% wrong."
+      lead="Not enough, so we dropped it: most of the saving is ordinary stock sharing, which others already sell. To check, we ran the same made-up months four ways. Donations, requests, fridge faults and returned bags are identical. The network isn't told the true demand: its first guess for each site is up to 40% wrong."
     >
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_350px]">
         <div className="space-y-6">
@@ -37,7 +38,11 @@ export default function Worth() {
                 {data.problem}
               </p>
             )}
-            {!r ? (
+            {!data ? (
+              <p className={`grid min-h-60 place-items-center ${error ? 'text-bad' : 'text-soft'}`}>
+                {error ? error.message : 'Loading the comparison'}
+              </p>
+            ) : !r ? (
               <div className="grid min-h-60 place-items-center text-center">
                 <div>
                   <p className="mb-3 max-w-[46ch] text-soft">
@@ -69,8 +74,7 @@ export default function Worth() {
                       </span>
                       <span className="mt-1 block h-5 rounded-r bg-ink/6">
                         <motion.span
-                          key={r.methods[0].result.lost}
-                          initial={{ width: 0 }}
+                          initial={false}
                           animate={{ width: `${(m.result.lost / most) * 100}%` }}
                           transition={{ duration: 0.7 }}
                           className={`block h-full rounded-r-[4px] ${m.id === 'both' ? 'bg-pen' : 'bg-[#8f9fce]'}`}

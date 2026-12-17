@@ -50,7 +50,7 @@ function ConfirmOne({ id, entry, label, url }: { id: string; entry: Entry; label
         e.preventDefault()
         save.mutate()
       }}
-      className="grid items-end gap-4 sm:grid-cols-[minmax(0,320px)_minmax(0,220px)_auto]"
+      className="grid grid-cols-[minmax(0,1fr)] items-end gap-4 sm:grid-cols-[minmax(0,320px)_minmax(0,220px)_auto]"
     >
       <SheetCrop url={url} box={entry.box} height={74} className="rounded-md border border-paper-line" />
       <label className="text-sm font-medium">

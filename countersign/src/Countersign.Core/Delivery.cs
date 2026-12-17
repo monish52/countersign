@@ -11,4 +11,5 @@ public sealed record Delivery(string BoxId, List<BoxEvent>? Events, List<PhotoUp
 public sealed record Receipt(long AcceptedUpTo, string? Problem);
 
 /// <summary>Where the server thinks a box's log ends.</summary>
-public sealed record Head(long LastSeq, string LastHash, string Status);
+/// <param name="LastHeat">When this box last sent the incubator's temperature.</param>
+public sealed record Head(long LastSeq, string LastHash, string Status, long? LastHeat = null);

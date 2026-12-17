@@ -129,10 +129,12 @@ public sealed class BoxState
 
     async Task<(long, string)> AskServer()
     {
-        var head = await http.CreateClient("server").GetFromJsonAsync<Head>($"/api/boxes/{BoxId}/head")
-            ?? throw new HttpRequestException("The server sent no answer.");
+        var head = await Head();
         return (head.LastSeq, head.LastHash);
     }
+
+    public async Task<Head> Head() =>
+        await http.CreateClient("server").GetFromJsonAsync<Head>($"/api/boxes/{BoxId}/head") ?? throw new HttpRequestException("The server sent no answer.");
 
     /// <summary>First start of a new box: make a key here, and send only the public half with a one-time code.</summary>
     async Task<bool> Join()
@@ -170,7 +172,17 @@ public sealed class BoxState
 
     /// <summary>Signs one reading and keeps it until the server has it.</summary>
     /// <param name="photo">A photo or a results file, kept with the record.</param>
-    public BoxEvent Record(string type, string? sampleId, string? step, double? value = null, string? unit = null, byte[]? photo = null, string? machine = null)
+    /// <param name="at">For a machine that kept its own log while the box was off. Otherwise the time is now.</param>
+    public BoxEvent Record(
+        string type,
+        string? sampleId,
+        string? step,
+        double? value = null,
+        string? unit = null,
+        byte[]? photo = null,
+        string? machine = null,
+        long? at = null
+    )
     {
         lock (gate)
         {
@@ -180,7 +192,7 @@ public sealed class BoxState
             BoxEvent e;
             try
             {
-                e = chain.Record(type, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), sampleId, step, value, unit, sha, machine);
+                e = chain.Record(type, at ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), sampleId, step, value, unit, sha, machine);
             }
             catch (ArgumentException x)
             {

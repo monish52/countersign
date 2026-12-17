@@ -213,23 +213,28 @@ export function useLiveNetwork() {
       .withAutomaticReconnect([0, 500, 1500, 3000, 3000, 5000, 5000])
       .configureLogging(LogLevel.None)
       .build()
+    let gone = false,
+      retry = 0,
+      quiet = 0
+    // A short break mends itself, so it isn't worth a warning that comes and goes.
+    const lose = () => (quiet ||= window.setTimeout(() => setLost(true), 1500))
     hub.on('network', (n: Network) => {
+      clearTimeout(quiet)
+      quiet = 0
       setNetwork({ ...n, heard: performance.now() })
       setLost(false)
     })
-    hub.onreconnecting(() => setLost(true))
-    let gone = false,
-      retry = 0
+    hub.onreconnecting(lose)
     const begin = (): Promise<void> =>
       hub.start().catch(() => {
         if (!gone) {
-          setLost(true)
+          lose()
           retry = window.setTimeout(begin, 2000)
         }
       })
     hub.onclose(() => {
       if (!gone) {
-        setLost(true)
+        lose()
         retry = window.setTimeout(begin, 2000)
       }
     })
@@ -237,6 +242,7 @@ export function useLiveNetwork() {
     return () => {
       gone = true
       clearTimeout(retry)
+      clearTimeout(quiet)
       started.then(() => hub.stop())
     }
   }, [])

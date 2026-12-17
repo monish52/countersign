@@ -3,10 +3,10 @@ import { Button } from '../../../ui'
 import { Slider, Station, type StationProps } from '../parts'
 
 /** The glove tester saves a file, always under the same name. The box takes a copy before the next one replaces it. */
-export function LeakTester({ id, step, live, act, limit }: StationProps & { limit: string }) {
+export function LeakTester({ id, step, live, act, limit, again }: StationProps & { limit: string; again: boolean }) {
   const [loss, setLoss] = useState(step.typical),
     [busy, setBusy] = useState(false)
-  const [ran, setRan] = useState(false)
+  const [ran, setRan] = useState(again)
   const file = ran && !busy ? live?.machines.find((m) => m.id === 'LT-01')?.lastText : undefined
   const test = async () => {
     setBusy(true)
@@ -53,7 +53,7 @@ export function LeakTester({ id, step, live, act, limit }: StationProps & { limi
           />
           {loss > 20 && <circle cx="60" cy="96" r={2 + loss / 22} fill="#b3261e" />}
         </svg>
-        <div className="glass w-[260px] p-5">
+        <div className="glass w-[260px] max-w-full p-5">
           <span className="block font-mono text-[13px] text-digit-dim">LAST FILE</span>
           <span className="digits mt-1 block text-[19px]">{file ?? 'None yet'}</span>
           <span className="mt-2 block text-sm text-digit-dim">The box keeps every version it sees.</span>

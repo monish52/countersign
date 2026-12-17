@@ -121,19 +121,27 @@ export function useLiveLab() {
       .withAutomaticReconnect([0, 500, 1500, 3000, 3000, 3000, 5000, 5000, 5000])
       .configureLogging(LogLevel.None)
       .build()
-    const take = (l: Lab) => {
-      setLab({ ...l, heard: performance.now() })
+    let warn = 0 // a gap of a second is normal, so only a longer one gets a warning
+    const losing = () => {
+      warn ||= window.setTimeout(() => setLost(true), 1500)
+    }
+    const back = () => {
+      clearTimeout(warn)
+      warn = 0
       setLost(false)
     }
-    hub.on('lab', take)
-    hub.onreconnecting(() => setLost(true))
-    hub.onreconnected(() => setLost(false))
+    hub.on('lab', (l: Lab) => {
+      setLab({ ...l, heard: performance.now() })
+      back()
+    })
+    hub.onreconnecting(losing)
+    hub.onreconnected(back)
     let gone = false,
       retry = 0
     const begin = (): Promise<void> =>
       hub.start().catch(() => {
         if (!gone) {
-          setLost(true)
+          losing()
           retry = window.setTimeout(begin, 2000)
         }
       })
@@ -144,13 +152,13 @@ export function useLiveLab() {
     return () => {
       gone = true
       clearTimeout(retry)
+      clearTimeout(warn)
       started.then(() => hub.stop())
     }
   }, [])
   return { lab, lost }
 }
 
-/** The lab's time right now, worked out between messages so nothing jumps. */
 /** Fills in the moments between two messages. It stops after a second and a half, so the clock doesn't run on when the server has died. */
 export const labTime = (l: Lab) =>
   l.running && !l.idle ? l.t + (Math.min(1500, performance.now() - l.heard) / 1000) * (l.speed / 60) : l.t

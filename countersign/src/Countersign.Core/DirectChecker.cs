@@ -125,11 +125,7 @@ public sealed class DirectChecker
             if (used.TryGetValue(step.Key, out var counts) && counts == e)
                 continue;
             var why = notUsed.GetValueOrDefault(RecordRef.Of(e));
-            var wouldFail =
-                result is { } r
-                && method.InLimit(r)
-                && ResultWith(new Dictionary<string, BoxEvent>(used) { [step.Key] = e }) is { } other
-                && !method.InLimit(other);
+            var wouldFail = result is { } r && method.InLimit(r) && ResultWith(AsItStood(step, e)) is { } other && !method.InLimit(other);
             var unsaved = e.Type == EventTypes.WeightUnsaved;
             var title = (why, wouldFail, unsaved) switch
             {
@@ -152,6 +148,20 @@ public sealed class DirectChecker
                 [e]
             );
         }
+    }
+
+    /// <summary>
+    /// The readings that belong together with this one: the last of each step before it, and the first of each step after it.
+    /// When a spill made somebody do two steps again, the old pair is worked out as a pair, and not mixed with the new one.
+    /// </summary>
+    Dictionary<string, BoxEvent> AsItStood(StepDef step, BoxEvent e)
+    {
+        var together = new Dictionary<string, BoxEvent>(used) { [step.Key] = e };
+        var place = method.Steps.ToList().IndexOf(step);
+        foreach (var (other, i) in method.Steps.Select((s, i) => (s, i)).Where(x => x.s.Key != step.Key))
+            if ((i < place ? ReadingsOf(other).LastOrDefault(x => x.At <= e.At) : ReadingsOf(other).FirstOrDefault(x => x.At >= e.At)) is { } near)
+                together[other.Key] = near;
+        return together;
     }
 
     /// <summary>A machine spoke while this sample was on the bench, and the reading fits none of the test's steps.</summary>
@@ -267,7 +277,19 @@ public sealed class DirectChecker
         var scans = events.Where(e => e.Type == EventTypes.Scan && e.Step == w.From).OrderBy(e => e.At).ToList();
         // The last scan before the count is when the warming began. One after the count can't have warmed anything.
         if (scans.LastOrDefault(e => e.At <= end) is not { } into)
+        {
+            if (scans.Count > 0)
+                Add(
+                    Rules.CountedTooSoon,
+                    Severity.Critical,
+                    "The plate was counted before it was ever warmed",
+                    $"It needs {w.MinHours} hours of warmth first. Nothing could have grown as it should.",
+                    until,
+                    "0 hours",
+                    [scans[0]]
+                );
             return;
+        }
         foreach (var after in scans.Where(e => e.At > end))
             Add(
                 Rules.WrongOrder,
@@ -284,7 +306,8 @@ public sealed class DirectChecker
                 Rules.CountedTooSoon,
                 Severity.Critical,
                 "The plate was counted too soon",
-                $"It needs {w.MinHours} hours of warmth. Germs that were there may not have shown yet.",
+                $"It needs {w.MinHours} hours of warmth. Germs that were there may not have shown yet."
+                    + (scans[0] == into ? "" : $" It was first scanned in {(end - scans[0].At) / 3_600_000} hours before the count."),
                 until,
                 $"{hours.ToString("F0", CultureInfo.InvariantCulture)} hours",
                 counted is null ? [into] : [into, counted]
@@ -328,18 +351,20 @@ public sealed class DirectChecker
     {
         var field = method.Field(method.ResultField);
         // A photo that can't be counted already has a problem of its own.
-        if (result is null && complete && !found.Exists(f => f.Rule == Rules.PhotoUnclear))
+        if ((result is null && complete && !found.Exists(f => f.Rule == Rules.PhotoUnclear)) || result < 0)
             found.Add(
                 new(
                     Rules.NoResult,
                     Severity.Critical,
                     Needs.Device,
                     "The result can't be worked out",
-                    "Every step has a reading, but the numbers don't fit together. Look for a zero, or a machine set to another unit.",
+                    result < 0
+                        ? "It comes out below zero. Look for two dishes that were swapped."
+                        : "Every step has a reading, but the numbers don't fit together. Look for a zero, or a machine set to another unit.",
                     field.Key,
                     field.Step,
                     null,
-                    "No result",
+                    result is { } below ? $"{Number(below, field.Decimals)} {field.Unit}" : "No result",
                     [.. used.Values.Select(RecordRef.Of)]
                 )
             );

@@ -44,10 +44,10 @@ export function Probe({ id, step, live, act, by }: StationProps) {
             className="absolute top-0 left-1/2 h-[110px] w-3 -translate-x-1/2 rounded-full bg-[linear-gradient(#22332d_70%,#b6ee7a_70%)]"
           />
         </div>
-        <div className="glass w-[250px] p-5">
+        <div className="glass w-[250px] max-w-full p-5">
           <span className="digits block text-[42px] leading-none">{said?.[1] ?? '-.--'}</span>
           <span className="mt-2 block font-mono text-[13px] text-digit-dim">
-            {busy ? (said?.[4] === 'STEADY' ? 'STEADY, SENT' : 'SETTLING') : 'READY'}
+            {busy ? (said?.[4] === 'STEADY' ? 'STEADY, SENT' : 'SETTLING') : said?.[1] ? 'LAST READING' : 'READY'}
           </span>
         </div>
       </div>

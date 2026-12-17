@@ -98,7 +98,8 @@ public sealed class ScaleWatcher(IPortLink link, BoxState box, ILogger<ScaleWatc
     ScaleLine? signed, // what is on the pan and already in a record
         unsaved; // what settled on the pan and is in no record yet
     bool byItself,
-        clearFirst;
+        clearFirst,
+        moved; // the scale has said "moving" since the last weight was signed
     ScaleLine now = new(false, 0, "mg");
     string lastLine = "";
     long? heardAt;
@@ -171,7 +172,7 @@ public sealed class ScaleWatcher(IPortLink link, BoxState box, ILogger<ScaleWatc
             if (signed is not null)
                 throw new BoxRefused("This weight is already saved. Take it off before you weigh again.");
             var records = box.RecordAndPrint(EventTypes.Weight, sampleId, step, now.Value, now.Unit, Machine);
-            (signed, unsaved) = (now, null); // only after it was recorded, so a failure still counts as unsaved
+            (signed, unsaved, moved) = (now, null, false); // only after it was recorded, so a failure still counts as unsaved
             return records;
         }
     }
@@ -215,7 +216,10 @@ public sealed class ScaleWatcher(IPortLink link, BoxState box, ILogger<ScaleWatc
         {
             (lastLine, now, heardAt, problem) = (line, r, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), null);
             if (!r.Stable)
+            {
+                moved = true;
                 return;
+            }
             if (IsEmpty(r))
             {
                 Leave();
@@ -224,10 +228,15 @@ public sealed class ScaleWatcher(IPortLink link, BoxState box, ILogger<ScaleWatc
             else if (signed is null && !clearFirst && byItself && work is { SampleId: { } sample, Step: { } step })
             {
                 box.Record(EventTypes.Weight, sample, step, r.Value, r.Unit, machine: Machine);
-                (signed, unsaved) = (r, null);
+                (signed, unsaved, moved) = (r, null, false);
             }
-            else if (signed is null || Differs(signed, r))
+            // Dried powder takes up water from the air, so a weight that creeps while the scale stays steady is still the same one.
+            else if (signed is null || (moved && Differs(signed, r)))
+            {
+                if (signed is not null && unsaved is not null && Differs(unsaved, r))
+                    Leave(); // this one settled too, before it changed again
                 unsaved = r;
+            }
         }
     }
 
@@ -237,6 +246,6 @@ public sealed class ScaleWatcher(IPortLink link, BoxState box, ILogger<ScaleWatc
         if (unsaved is not { } u)
             return;
         box.Record(EventTypes.WeightUnsaved, work.SampleId, work.Step, u.Value, u.Unit, machine: Machine);
-        (signed, unsaved) = (u, null); // it may still be on the pan, and once is enough
+        (signed, unsaved, moved) = (u, null, false); // it may still be on the pan, and once is enough
     }
 }

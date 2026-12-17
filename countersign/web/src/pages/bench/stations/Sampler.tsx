@@ -37,7 +37,7 @@ export function Sampler({ id, step, live, act, by }: StationProps) {
           ))}
           <span className="size-14 rounded-full border border-[#9fb0a8] bg-[#ddc181]" />
         </div>
-        <div className="glass w-[220px] p-5">
+        <div className="glass w-[220px] max-w-full p-5">
           <span className="digits block text-[38px] leading-none">{litres.toLocaleString('en-GB')}</span>
           <span className="mt-2 block font-mono text-[13px] text-digit-dim">LITRES OF AIR</span>
           <span className="mt-3 block h-1.5 overflow-hidden rounded-full bg-glass-line">

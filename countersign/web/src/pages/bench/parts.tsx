@@ -23,13 +23,15 @@ export const Station = ({
   controls: ReactNode
 }) => (
   <section className="card overflow-hidden">
-    <div className="grid min-h-[340px] place-items-center bg-[linear-gradient(#dfe6e2_0_72%,#c8d2cc_72%)] p-6">{children}</div>
+    <div className="grid min-h-[340px] grid-cols-[minmax(0,1fr)] place-items-center bg-[linear-gradient(#dfe6e2_0_72%,#c8d2cc_72%)] p-4 sm:p-6">
+      {children}
+    </div>
     <div className="flex flex-wrap items-end justify-between gap-5 border-t border-line p-5">
       <div className="max-w-[46ch]">
         <h2 className="text-xl font-semibold">{title}</h2>
         <p className="text-soft">{help}</p>
       </div>
-      <div className="flex flex-wrap items-center gap-2">{controls}</div>
+      <div className="flex max-w-full flex-wrap items-center gap-2">{controls}</div>
     </div>
   </section>
 )

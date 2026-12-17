@@ -14,7 +14,7 @@ A medicine factory has to check the air in its clean rooms for germs. It uses a 
 4. Three days later she photographs the plate. The software counts the spots and works out how many there are in 1,000 litres of air. The limit is 10.
 5. Meera signs. Farah, the quality officer, sees every step, and approves or rejects the test.
 
-The practice lab also has a plate that skipped most of this. It has a label and a count of 2, which would pass. But nobody scanned it in the room, nobody scanned it into the incubator, and there is no photo. The count and the litres of air were typed by hand. Farah sees this:
+The practice lab also has a plate that skipped most of this. It has a label and a count of 2, which would pass. But nobody scanned it in the room or into the incubator, and there is no photo. The count and the litres of air were typed by hand. Farah sees this:
 
 > **This plate was never collected.** Nobody scanned it in the room. Ask who had it, and where the count came from.
 
@@ -56,8 +56,11 @@ Every reading shows how it got here: **From the machine**, **Read from a photo**
 | Used | Counts towards the result |
 | Not used | The analyst set it aside and gave a reason. It is still shown |
 | No reason given | It was left out and nobody said why. The quality officer is always warned |
+| Came after signing | It arrived after the analyst signed, because the box was offline. It never replaces the signed result, and the officer is always warned |
 
-A reason never changes the reading, and never hides one that would have failed the test.
+A reason never changes the reading, and never hides one that would have failed the test. Every typed number is reported to the officer, even when a machine answers later.
+
+Readings that belong to no test, such as a trial run under a made-up name, are listed on the overview. The practice lab has one, called TRIAL-1.
 
 ## The machines in the list
 
@@ -82,7 +85,7 @@ All eight are simulated, and no real machine has been connected yet. [ENGINEERIN
 | Saving readings while the network is down, and sending them later | Real |
 | Port module | Real code that reads a machine's text. The scale uses its maker's published format, MT-SICS. The other three use simple formats we made up |
 | File module | Real. It watches a folder and copies each file as it appears. The practice machines write the files, in our own layout |
-| Camera module | Counting spots and reading a display are real, and tested only on drawn pictures. **Taking the picture from a real camera isn't written.** In the demo, the web page sends it |
+| Camera module | Counting spots and reading a display are real, and tested only on drawn pictures. **The box can't take a picture itself yet.** In the demo, the web page sends it: a drawn plate or display, or a plate seen by your own webcam |
 | Scanner and label printer | Simulated. The record of each scan and label is real |
 | Rules, reasons, sign-off, audit trail and site report | Real |
 | The box | It runs as a program on the same computer. Its key sits in a file, where a product would use a security chip |
@@ -92,9 +95,9 @@ All eight are simulated, and no real machine has been connected yet. [ENGINEERIN
 
 A number that comes through a port or a file is copied exactly, with no AI. If the box can't understand a line, it records nothing.
 
-Spots are counted with ordinary image processing. A small neural network reads the meter's display, and nothing is recorded until a person says the number is right. The checks are plain rules, so the same readings always give the same answer.
+Spots are counted with ordinary image processing. A small neural network reads the meter's display, and the box signs that number at once. The analyst then says "Yes" or "No, the camera misread it". A "no" stays in the record with that reason. The checks are plain rules, so the same readings always give the same answer.
 
-With an API key, Claude can read photos of handwritten sheets and draft the officer's notes. That code is written and **has never been run**.
+With an API key for Claude, Anthropic's online AI service, the software can also read photos of handwritten sheets and draft the officer's notes. That code is written and **has never been run**.
 
 ## If the lab still writes by hand
 
@@ -106,7 +109,7 @@ The built-in reader works offline, on flat scans of our own form. To try the Cla
 
 | Check | Result | What it doesn't show |
 |---|---|---|
-| The practice month | Raises exactly the 30 problems we expect | We wrote both the problems and the rules |
+| The practice month of made-up tests | Raises exactly the 30 problems we expect | We wrote both the problems and the rules |
 | Spots on 31 drawn plates, with 0 to 30 spots | All right | Real plates have glare, bubbles and spots that touch |
 | Numbers on 500 drawn displays | All right | It knows one style of display |
 | Handwritten entries on 100 new drawn sheets | 831 of 831 right | It knows only the two handwriting fonts the sheets are drawn with. Real handwriting will be worse |
@@ -119,8 +122,6 @@ The built-in reader works offline, on flat scans of our own form. To try the Cla
 - A test that was never started
 - A reading filed under the wrong test. The box trusts whichever test is open on the bench screen
 - Managers who order false records
-
-It makes a missing step easier to see, and it can still be fooled.
 
 ## Test it
 

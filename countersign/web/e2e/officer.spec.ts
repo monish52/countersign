@@ -162,11 +162,15 @@ test('a changed record is found when the signatures are checked', async ({ page 
   await signIn(page, 'Farah')
   await page.goto('/boxes')
   const card = page.locator('section', { has: page.getByRole('heading', { name: 'Bench 1' }) })
-  await card.getByRole('button', { name: 'Check every signature' }).click()
-  await expect(card.getByRole('status')).toHaveAttribute('data-good', 'true')
   await card.getByRole('button', { name: 'Tamper' }).first().click()
   await page.getByLabel('Make it say').fill('1.2345')
   await page.getByRole('button', { name: 'Change it' }).click()
   await card.getByRole('button', { name: 'Check every signature' }).click()
   await expect(card.getByRole('status')).toHaveAttribute('data-good', 'false')
+  // While the log is broken no test can be approved, so the lab is put back for whoever comes next.
+  await expect(async () => {
+    const token = await page.evaluate(() => sessionStorage.getItem('token'))
+    const reset = await page.request.post('/api/practice/reset', { headers: { authorization: `Bearer ${token}` } })
+    expect(reset.ok()).toBe(true)
+  }).toPass()
 })

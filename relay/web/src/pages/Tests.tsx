@@ -13,10 +13,12 @@ export default function Tests() {
   const recipes = useQuery({ queryKey: ['recipes'], queryFn: () => call<Recipe[]>('/recipes') }).data ?? []
   const lab = useLab()
   const [name, setName] = useState(''),
-    [steps, setSteps] = useState<Draft[]>([])
+    [steps, setSteps] = useState<Draft[]>([]),
+    [saving, setSaving] = useState(false)
   const attempt = useTry()
   const add = (kind: string) => setSteps((s) => [...s, { key: Date.now() + Math.random(), kind, minutes: usual[kind] }])
   const save = async () => {
+    setSaving(true)
     if (
       await attempt(
         () => call('/recipes', { name, steps: steps.map(({ kind, minutes }) => ({ kind, minutes })) }),
@@ -27,7 +29,9 @@ export default function Tests() {
       setSteps([])
       queries.invalidateQueries({ queryKey: ['recipes'] })
     }
+    setSaving(false)
   }
+  const helpers = lab.stations.filter((x) => steps.some((s) => s.kind === x.kind)).length
   const total = (r: { minutes: number }[]) => r.reduce((a, s) => a + s.minutes, 0)
   return (
     <Page title="Tests" lead="Each test is a list of steps. The planner reads the list, so a new test needs no new code.">
@@ -85,7 +89,7 @@ export default function Tests() {
                     type="number"
                     min={1}
                     max={600}
-                    value={s.minutes}
+                    value={s.minutes || ''}
                     onPointerDown={(e) => e.stopPropagation()}
                     onChange={(e) => setSteps((l) => l.map((x) => (x.key === s.key ? { ...x, minutes: Number(e.target.value) } : x)))}
                     className="field w-20! py-1! font-mono"
@@ -96,7 +100,7 @@ export default function Tests() {
                 <button
                   aria-label={`Remove step ${i + 1}`}
                   onClick={() => setSteps((l) => l.filter((x) => x.key !== s.key))}
-                  className="rounded-md p-1 text-soft hover:bg-ink/7"
+                  className="grid size-8 place-items-center rounded-md text-soft hover:bg-ink/7 max-sm:size-10"
                 >
                   <X size={15} />
                 </button>
@@ -109,11 +113,10 @@ export default function Tests() {
             </p>
           ) : (
             <p className="mt-3 text-sm text-soft">
-              {span(total(steps))} of work for each tube. {lab.stations.filter((x) => steps.some((s) => s.kind === x.kind)).length} stations
-              can help.
+              {span(total(steps))} of work for each tube. {helpers === 1 ? '1 station' : `${helpers} stations`} can help.
             </p>
           )}
-          <Button className="mt-4 w-full" disabled={!name.trim() || steps.length === 0} onClick={save}>
+          <Button className="mt-4 w-full" busy={saving} disabled={!name.trim() || steps.length === 0} onClick={save}>
             Save the test
           </Button>
         </section>

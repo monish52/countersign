@@ -2,7 +2,7 @@ import { Hammer, Power, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { type BenchBox, type BoxEvent, clockSec, type MachineLine, num, queries, send, useGet, useMe, usePeople, when, onDay } from '../api'
+import { type BenchBox, type BoxEvent, type MachineLine, num, queries, send, useGet, useMe, usePeople, when, onDay } from '../api'
 import { Button, Dialog, Loading, Page, useToast } from '../ui'
 
 type Result = { count: number; problems: { kind: string; seq: number; sampleId?: string; detail: string }[] }
@@ -72,7 +72,6 @@ function BoxCard({ box: b, admin }: { box: BenchBox; admin: boolean }) {
   const say = useToast()
   const check = async () => {
     setBusy(true)
-    setResult(null)
     try {
       const [r] = await Promise.all([send<Result>('POST', `/boxes/${b.id}/verify`), new Promise((x) => setTimeout(x, 700))])
       setResult(r)
@@ -134,11 +133,11 @@ function BoxCard({ box: b, admin }: { box: BenchBox; admin: boolean }) {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ delay: i * 0.03 }}
-                  className="group grid grid-cols-[52px_76px_minmax(0,1fr)_auto] items-center gap-2 border-t border-glass-line py-1.5 text-sm"
+                  className="group grid grid-cols-[44px_100px_minmax(0,1fr)_auto] max-sm:grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-2 border-t border-glass-line py-1.5 text-sm"
                 >
                   <span className="digits">#{e.seq}</span>
-                  <span className="font-mono text-[13px] text-digit-dim">{clockSec(e.at)}</span>
-                  <span className="truncate text-[#dbe5e0]">
+                  <span className="text-[13px] text-digit-dim">{when(e.at)}</span>
+                  <span className="text-[#dbe5e0] max-sm:order-last max-sm:col-span-full sm:truncate">
                     {
                       {
                         scan: 'Scanned',
@@ -156,7 +155,7 @@ function BoxCard({ box: b, admin }: { box: BenchBox; admin: boolean }) {
                     }{' '}
                     {e.type !== 'label' && e.value !== undefined && e.value !== null && (
                       <span className="digits">
-                        {num(e.value, places[e.unit ?? ''] ?? 0)} {e.unit}
+                        {num(e.value, places[e.unit ?? ''] ?? 0)} {e.type === 'photo' ? (e.value === 1 ? 'spot' : 'spots') : e.unit}
                       </span>
                     )}{' '}
                     {e.sampleId && (
@@ -169,7 +168,7 @@ function BoxCard({ box: b, admin }: { box: BenchBox; admin: boolean }) {
                     <button
                       data-guide="tamper"
                       onClick={() => setTarget(e)}
-                      className="flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[13px] text-[#ffb4a8] hover:bg-glass-2"
+                      className="flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[13px] text-[#ffb4a8] hover:bg-glass-2 max-sm:min-h-10"
                     >
                       <Hammer size={13} />
                       Tamper
@@ -242,9 +241,16 @@ function BoxCard({ box: b, admin }: { box: BenchBox; admin: boolean }) {
 
 /** Practice only: does what someone with the database password could do. */
 function Tamper({ event, onClose, onDone }: { event: BoxEvent | null; onClose: () => void; onDone: () => void }) {
-  const [value, setValue] = useState('')
+  const [value, setValue] = useState(''),
+    [busy, setBusy] = useState(false)
   const say = useToast()
+  const ready = value.trim() !== '' && !Number.isNaN(Number(value))
+  const close = () => {
+    setValue('')
+    onClose()
+  }
   const go = async (remove: boolean) => {
+    setBusy(true)
     try {
       await send('POST', '/practice/edit-record', { boxId: event!.boxId, seq: event!.seq, value: Number(value) || 0, delete: remove })
       await queries.invalidateQueries()
@@ -252,10 +258,12 @@ function Tamper({ event, onClose, onDone }: { event: BoxEvent | null; onClose: (
       setValue('')
     } catch (e) {
       say((e as Error).message, true)
+    } finally {
+      setBusy(false)
     }
   }
   return (
-    <Dialog open={event !== null} title={`Change record ${event?.seq ?? ''} in the database`} onClose={onClose}>
+    <Dialog open={event !== null} title={`Change record ${event?.seq ?? ''} in the database`} onClose={close}>
       <p className="text-soft">
         This skips the app and edits the stored data, the way someone with the database password could. The box signed{' '}
         <span className="font-mono text-ink">
@@ -263,41 +271,52 @@ function Tamper({ event, onClose, onDone }: { event: BoxEvent | null; onClose: (
         </span>
         .
       </p>
-      <label className="mt-4 block text-sm font-medium">
-        Make it say
-        <input
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          placeholder={String(event?.value ?? '')}
-          inputMode="decimal"
-          className="field mt-1 font-mono"
-          autoFocus
-        />
-      </label>
-      <div className="mt-5 flex justify-end gap-2">
-        <Button look="plain" onClick={() => go(true)}>
-          Delete the record
-        </Button>
-        <Button look="bad" disabled={!value.trim() || Number.isNaN(Number(value))} onClick={() => go(false)}>
-          Change it
-        </Button>
-      </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (ready) go(false)
+        }}
+      >
+        <label className="mt-4 block text-sm font-medium">
+          Make it say
+          <input
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            placeholder={String(event?.value ?? '')}
+            inputMode="decimal"
+            className="field mt-1 font-mono"
+            autoFocus
+          />
+        </label>
+        <div className="mt-5 flex justify-end gap-2">
+          <Button type="button" look="plain" disabled={busy} onClick={() => go(true)}>
+            Delete the record
+          </Button>
+          <Button look="bad" busy={busy} disabled={!ready}>
+            Change it
+          </Button>
+        </div>
+      </form>
     </Dialog>
   )
 }
 
 function AddBox({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [name, setName] = useState('Bench 3'),
-    [place, setPlace] = useState('Chemistry lab')
+    [place, setPlace] = useState('Chemistry lab'),
+    [busy, setBusy] = useState(false)
   const say = useToast()
   const add = async (e: { preventDefault: () => void }) => {
     e.preventDefault()
+    setBusy(true)
     try {
       await send('POST', '/boxes', { name, place })
       await queries.invalidateQueries()
       onClose()
     } catch (x) {
       say((x as Error).message, true)
+    } finally {
+      setBusy(false)
     }
   }
   return (
@@ -312,7 +331,9 @@ function AddBox({ open, onClose }: { open: boolean; onClose: () => void }) {
           <input value={place} onChange={(e) => setPlace(e.target.value)} className="field mt-1 font-normal" />
         </label>
         <div className="flex justify-end">
-          <Button>Make a joining code</Button>
+          <Button busy={busy} disabled={!name.trim() || !place.trim()}>
+            Make a joining code
+          </Button>
         </div>
       </form>
     </Dialog>

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { motion } from 'motion/react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { type Assume, call, type CompareState, type DayResult, queries } from '../api'
 import { Button, Page, useTry } from '../ui'
 
@@ -29,7 +29,9 @@ export default function Compare() {
     await attempt(() => call('/compare', a))
     queries.invalidateQueries({ queryKey: ['compare'] })
   }
-  const r = s?.result
+  const last = useRef(s?.result)
+  last.current = s?.result ?? last.current
+  const r = last.current // the server forgets the old answer when a new run starts, but the page shouldn't go blank
   const by = (id: string) => r?.labs.find((l) => l.id === id)?.result
   const people = by('people'),
     ahead = by('ahead'),
@@ -37,7 +39,7 @@ export default function Compare() {
   return (
     <Page
       title="Is the robot worth it?"
-      lead="The same 40 made-up days run through four labs, here on this computer. Change the assumptions and argue with them."
+      lead="The same 40 made-up days run through four labs, worked out fresh each time. Change the assumptions and argue with them."
       actions={
         <>
           <Button onClick={start} busy={s?.busy}>
@@ -93,7 +95,7 @@ export default function Compare() {
           Tester 1 breaks at 11:00
         </label>
       </section>
-      {s?.busy && (
+      {s?.busy && !r && (
         <div className="card p-8" role="status">
           <p className="mb-3 font-medium">Running 160 lab days: {s.percent}%</p>
           <div className="h-2.5 overflow-hidden rounded-full bg-ink/8">
@@ -112,10 +114,12 @@ export default function Compare() {
           <p className="text-soft">Press "Run 40 days". It takes a few seconds.</p>
         </div>
       )}
-      {!s?.busy && r && people && ahead && urgent && (
+      {!s?.problem && r && people && ahead && urgent && (
         <>
-          <p className="mb-5 max-w-[70ch] font-display text-2xl leading-snug font-semibold">{verdict(people, ahead, urgent)}</p>
-          <div className="grid gap-5 md:grid-cols-2">
+          <p role="status" className="mb-5 max-w-[70ch] min-h-[66px] font-display text-2xl leading-snug font-semibold max-sm:min-h-[132px]">
+            {s?.busy ? `Running 160 lab days: ${s.percent}%` : verdict(people, ahead, urgent)}
+          </p>
+          <div className={`transition-opacity ${s?.busy ? 'opacity-50' : ''} grid gap-5 md:grid-cols-2`}>
             {rows.map((row) => {
               const most = row.max ?? Math.max(...r.labs.map((l) => l.result[row.key]), 0.001)
               const best =
@@ -135,7 +139,7 @@ export default function Compare() {
                           </span>
                           <span className="mt-1 block h-3 rounded-r bg-ink/5">
                             <motion.span
-                              initial={{ width: 0 }}
+                              initial={false}
                               animate={{ width: `${(v / most) * 100}%` }}
                               transition={{ duration: 0.6, delay: i * 0.06 }}
                               className={`block h-3 rounded-r ${l.id === 'ahead' ? 'bg-pen' : 'bg-[#9fb0c9]'}`}

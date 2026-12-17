@@ -1,11 +1,26 @@
-import { AlertTriangle, CheckCircle2, Hammer, PackagePlus, Pause, Play, Route, UserRound, Wrench } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Hammer, PackagePlus, Pause, Play, Route, UserRound, Wrench, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { call, clock, colorOf, type Lab, labTime, type Note, type Order, span, useLab } from '../api'
+import { Component, lazy, type ReactNode, Suspense, useEffect, useRef, useState } from 'react'
+import { type Block, call, clock, colorOf, type Lab, labTime, type Note, type Order, span, useLab } from '../api'
 import { Button, useTry } from '../ui'
 import { NewOrder } from './NewOrder'
 
 const Floor = lazy(() => import('../Floor'))
+
+/** Some browsers can't draw in 3D. The rest of the page has to go on working. */
+class NoDrawing extends Component<{ children: ReactNode }> {
+  state = { failed: false }
+  static getDerivedStateFromError = () => ({ failed: true })
+  render = () =>
+    this.state.failed ? (
+      <p className="grid h-full place-items-center px-8 text-center text-soft">
+        This browser can't draw the lab in 3D. The robot is still working, and the plan and the orders below are live.
+      </p>
+    ) : (
+      this.props.children
+    )
+}
+
 const speeds = [
   [30, 'Slow'],
   [90, 'Normal'],
@@ -15,15 +30,19 @@ const speeds = [
 export default function LabPage() {
   const lab = useLab()
   const [picked, setPicked] = useState<string | null>(null),
-    [ordering, setOrdering] = useState(false)
+    [ordering, setOrdering] = useState(false),
+    [answered, setAnswered] = useState('')
   const attempt = useTry()
   const station = lab.stations.find((s) => s.id === picked)
   const here = lab.tubes.filter((t) => t.at === picked && t.phase !== 'moving')
   const late = lab.orders.filter((o) => !o.over && o.ready && o.ready > o.due + 0.5).length
 
   return (
-    <main className="mx-auto w-full max-w-[1500px] px-6 pt-5 pb-14">
-      <h1 className="sr-only">Live lab</h1>
+    <main className="mx-auto w-full max-w-[1500px] px-4 pt-5 pb-14 sm:px-6">
+      <h1 className="text-2xl leading-tight font-semibold">A robot lab that plans its own day</h1>
+      <p className="mt-1 mb-4 text-soft">
+        The lab is made up, but the planning is real. Click a machine to break it, or add an order, and watch the plan change.
+      </p>
       <div className="mb-4 flex flex-wrap items-center gap-x-7 gap-y-3">
         <LiveClock lab={lab} />
         <div className="flex items-center gap-2">
@@ -41,7 +60,7 @@ export default function LabPage() {
                 key={v}
                 aria-pressed={lab.speed === v}
                 onClick={() => attempt(() => call('/clock', { speed: v }))}
-                className={`relative min-h-8 rounded-lg px-3 text-sm ${lab.speed === v ? 'font-medium text-white' : 'text-soft hover:text-ink'}`}
+                className={`relative min-h-8 rounded-lg px-3 text-sm max-sm:min-h-10 ${lab.speed === v ? 'font-medium text-white' : 'text-soft hover:text-ink'}`}
               >
                 {lab.speed === v && <motion.span layoutId="speed" className="absolute inset-0 rounded-lg bg-ink" />}
                 <span className="relative">{t}</span>
@@ -49,7 +68,7 @@ export default function LabPage() {
             ))}
           </div>
         </div>
-        <dl className="flex gap-7 text-sm">
+        <dl className="flex gap-x-7 text-sm tabular-nums max-sm:gap-x-4">
           {[
             ['Finished', lab.finished],
             ['On time', lab.finished ? `${Math.round((lab.onTime / lab.finished) * 100)}%` : '-'],
@@ -71,12 +90,17 @@ export default function LabPage() {
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_370px]">
-        <section aria-label="Lab floor" className="relative h-[540px] overflow-hidden rounded-2xl border border-line bg-[#e4eae7]">
-          <Suspense fallback={<div className="grid h-full place-items-center text-faint">Opening the lab</div>}>
-            <Floor lab={lab} picked={picked} onPick={setPicked} />
-          </Suspense>
+        <section
+          aria-label="Lab floor"
+          className="relative h-[300px] overflow-hidden rounded-2xl border border-line bg-[#e4eae7] sm:h-[540px]"
+        >
+          <NoDrawing>
+            <Suspense fallback={<div className="grid h-full place-items-center text-faint">Opening the lab</div>}>
+              <Floor lab={lab} picked={picked} onPick={setPicked} />
+            </Suspense>
+          </NoDrawing>
           {lab.idle && (
-            <p className="absolute top-4 left-1/2 -translate-x-1/2 rounded-full bg-ink px-4 py-1.5 text-sm font-medium text-white">
+            <p className="absolute inset-x-4 top-4 mx-auto w-fit rounded-2xl bg-ink px-4 py-1.5 text-center text-sm font-medium text-white">
               {lab.asks.length
                 ? 'The robot has stopped. It needs your answer.'
                 : 'Everything is done. Add an order to start the lab again.'}
@@ -86,12 +110,23 @@ export default function LabPage() {
             {station && (
               <motion.div
                 key={station.id}
+                onKeyDown={(e) => e.key === 'Escape' && setPicked(null)}
                 initial={{ opacity: 0, y: -14 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -14 }}
                 className="absolute top-4 left-4 z-10 w-72 rounded-xl border border-line bg-white p-4 shadow-[0_22px_50px_-22px_rgb(22_35_31/.5)]"
               >
-                <h2 className="text-lg font-semibold">{station.name}</h2>
+                <div className="flex items-start justify-between">
+                  <h2 className="text-lg font-semibold">{station.name}</h2>
+                  <button
+                    autoFocus
+                    onClick={() => setPicked(null)}
+                    aria-label="Close"
+                    className="-mt-1.5 -mr-1.5 grid size-9 place-items-center rounded-lg text-soft hover:bg-ink/7 max-sm:size-10"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
                 <ul className="mt-1 mb-3 max-h-36 space-y-1 overflow-y-auto text-sm">
                   {here.map((t) => (
                     <li key={t.id} className="flex items-center gap-2">
@@ -109,7 +144,7 @@ export default function LabPage() {
                   {here.length === 0 && <li className="text-faint">Empty</li>}
                 </ul>
                 {station.down ? (
-                  <p className="text-sm text-soft">Waiting for a repair. Answer it on the right.</p>
+                  <p className="text-sm text-soft">The robot works around it. Once it's fixed, press "It's repaired" in the red box.</p>
                 ) : (
                   <Button look="bad" className="w-full" onClick={() => attempt(() => call(`/stations/${station.id}/break`, {}))}>
                     <Hammer size={15} />
@@ -140,7 +175,15 @@ export default function LabPage() {
                 <p className="mt-0.5 text-sm text-[#5c1d18]">{a.detail}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {a.choices.map((c, i) => (
-                    <Button key={c} look={i === 0 ? 'bad' : 'plain'} onClick={() => attempt(() => call(`/asks/${a.id}`, { answer: c }))}>
+                    <Button
+                      key={c}
+                      look={i === 0 ? 'bad' : 'plain'}
+                      disabled={answered === `${a.id} ${a.at}`}
+                      onClick={async () => {
+                        setAnswered(`${a.id} ${a.at}`)
+                        if (!(await attempt(() => call(`/asks/${a.id}`, { answer: c })))) setAnswered('')
+                      }}
+                    >
                       {c}
                     </Button>
                   ))}
@@ -194,7 +237,7 @@ function LiveClock({ lab }: { lab: Lab }) {
 const Legend = ({ lab }: { lab: Lab }) => {
   const seen = [...new Map(lab.orders.map((o) => [o.recipeId, o.name])).entries()]
   return (
-    <ul className="absolute right-4 bottom-4 flex gap-4 rounded-lg bg-white/90 px-3 py-1.5 text-sm">
+    <ul className="absolute right-4 bottom-4 flex flex-wrap gap-x-4 rounded-lg bg-white/90 px-3 py-1.5 text-sm max-sm:left-4 max-sm:text-[13px]">
       {seen.map(([id, name]) => (
         <li key={id} className="flex items-center gap-1.5">
           <span className="size-2.5 rounded-full" style={{ background: colorOf(id) }} />
@@ -216,7 +259,7 @@ function Thinking({ lab }: { lab: Lab }) {
   const most = Math.max(1, ...(d?.options.map((o) => o.extra) ?? []))
   const ahead = lab.mode === 'ahead'
   return (
-    <section className="glass flex min-h-0 flex-1 flex-col overflow-hidden p-4">
+    <section className="glass flex min-h-0 flex-1 flex-col overflow-hidden p-4 max-xl:min-h-[380px] max-sm:min-h-[450px]">
       <h2 className="flex items-center gap-2 text-[17px] font-semibold text-white">
         <Route size={17} className="text-digit" />
         Why the robot did that
@@ -226,7 +269,7 @@ function Thinking({ lab }: { lab: Lab }) {
         <select
           value={lab.mode}
           onChange={(e) => attempt(() => call('/planner', { mode: e.target.value }))}
-          className="min-h-8 flex-1 rounded-lg border border-glass-line bg-glass-2 px-2 text-[#e6eeea]"
+          className="min-h-8 flex-1 rounded-lg border border-glass-line max-sm:min-h-10 bg-glass-2 px-2 text-[#e6eeea]"
         >
           <option value="ahead">Looks ahead</option>
           <option value="urgent">Urgent first</option>
@@ -235,22 +278,15 @@ function Thinking({ lab }: { lab: Lab }) {
       </label>
       {ahead && d ? (
         <>
-          <AnimatePresence mode="wait">
-            <motion.p
-              key={d.id}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="mt-3 text-[15px] font-medium text-white"
-            >
-              {d.text}. <span className="font-normal text-[#cfdad5]">{d.why}</span>
-            </motion.p>
-          </AnimatePresence>
+          <p className="mt-3 text-[15px] font-medium text-white">
+            {d.text}. <span className="font-normal text-[#cfdad5]">{d.why}</span>
+          </p>
           <p className="mt-1 text-sm text-digit-dim">
             At {clock(d.at)} it copied the lab {d.tried} times, tried a different move in each and played out the day.
           </p>
           <ul className="mt-3 space-y-2 overflow-y-auto">
             {d.options.map((o, i) => (
-              <li key={o.text} className="text-[13px]">
+              <li key={i} className="text-[13px]">
                 <span className="flex justify-between gap-2">
                   <span className={i === 0 ? 'text-digit' : 'text-[#cfdad5]'}>{o.text}</span>
                   <span className="shrink-0 font-mono text-digit-dim">{i === 0 ? 'best' : `+${o.extra}`}</span>
@@ -286,18 +322,29 @@ function Timeline({ lab }: { lab: Lab }) {
     wide = to - from
   const x = (t: number) => ((t - from) / wide) * 100
   const marks = Array.from({ length: 11 }, (_, i) => Math.ceil(from / 30) * 30 + i * 30).filter((m) => m < to - 4)
-  const [tip, setTip] = useState<string | null>(null)
+  // The hovered block is looked up again each time, so its times stay right and the text goes when the block does.
+  const [over, setOver] = useState<{ station: string; tube: number; past: boolean } | null>(null)
+  const about = (b: Block) => {
+    const n = lab.names[b.tube]
+    return `${n?.name}: ${clock(b.from)} to ${clock(b.to)}${n?.urgent ? ', urgent' : ''}`
+  }
+  const block =
+    over && [...(over.past ? lab.past : []), ...lab.plan, ...lab.past].find((b) => b.station === over.station && b.tube === over.tube)
   return (
     <section className="card mt-4 p-5" aria-label="Plan for the next hours">
-      <div className="mb-3 flex items-baseline justify-between">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4">
         <h2 className="text-lg font-semibold">The plan</h2>
-        <p className="text-sm text-soft">{tip ?? 'Solid is done. Outlined is what the planner expects.'}</p>
+        <p className="text-sm text-soft tabular-nums max-sm:min-h-10">
+          {block ? about(block) : 'Solid is done. Outlined is what the planner expects.'}
+        </p>
       </div>
       <div className="relative">
-        <div className="absolute inset-y-0 right-0 left-28">
+        <div className="absolute inset-y-0 right-0 left-28 max-sm:left-22">
           {marks.map((m) => (
             <span key={m} className="absolute inset-y-0 border-l border-line" style={{ left: `${x(m)}%` }}>
-              <span className="absolute -bottom-5 -translate-x-1/2 font-mono text-[12px] text-faint">{clock(m)}</span>
+              <span className={`absolute -bottom-5 -translate-x-1/2 font-mono text-[12px] text-faint ${m % 120 ? 'max-sm:hidden' : ''}`}>
+                {clock(m)}
+              </span>
             </span>
           ))}
           <span className="absolute -inset-y-1 z-10 w-0.5 bg-ink" style={{ left: `${x(lab.t)}%` }} />
@@ -320,20 +367,20 @@ function Timeline({ lab }: { lab: Lab }) {
           const rows = Math.max(1, lanes.length)
           return (
             <div key={s.id} className="flex items-center border-t border-line first:border-0">
-              <span className={`w-28 shrink-0 text-sm ${s.down ? 'font-medium text-bad' : 'text-soft'}`}>{s.name}</span>
+              <span className={`w-28 shrink-0 text-sm max-sm:w-22 max-sm:text-[13px] ${s.down ? 'font-medium text-bad' : 'text-soft'}`}>
+                {s.name}
+              </span>
               <div className="relative h-9 flex-1 overflow-hidden">
-                {placed.map((b) => {
+                {placed.map((b, i) => {
                   const n = lab.names[b.tube],
                     color = colorOf(n?.recipe ?? '')
-                  const text = `${n?.name}: ${clock(b.from)} to ${clock(b.to)}${n?.urgent ? ', urgent' : ''}`
                   return (
                     <button
-                      key={`${b.tube}-${b.past}-${Math.round(b.from)}`}
-                      aria-label={text}
-                      onMouseEnter={() => setTip(text)}
-                      onMouseLeave={() => setTip(null)}
-                      onFocus={() => setTip(text)}
-                      onBlur={() => setTip(null)}
+                      key={`${b.tube}-${placed.slice(0, i).filter((x) => x.tube === b.tube).length}`}
+                      tabIndex={-1} // fifty stops on the way to the orders would be worse than none
+                      aria-label={about(b)}
+                      onMouseEnter={() => setOver(b)}
+                      onMouseLeave={() => setOver(null)}
                       className="absolute rounded-[4px] border-[1.5px] transition-[left,width] duration-200"
                       style={{
                         left: `${Math.max(0, x(b.from))}%`,

@@ -1,7 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { queries, signedIn } from './api'
 import './index.css'
 import Audit from './pages/Audit'
@@ -14,9 +14,19 @@ import Sample from './pages/Sample'
 import Samples from './pages/Samples'
 import SignInPage from './pages/SignIn'
 import Shell from './Shell'
-import { Fault, Toasts } from './ui'
+import { Fault, LinkButton, Page, Toasts } from './ui'
 
-const Inside = () => (signedIn() ? <Shell /> : <Navigate to="/sign-in" replace />)
+/** Somebody who opened a link to one test gets that test after signing in. */
+function Inside() {
+  const { pathname, search } = useLocation()
+  return signedIn() ? <Shell /> : <Navigate to="/sign-in" replace state={{ back: pathname + search }} />
+}
+
+const Nowhere = () => (
+  <Page title="There is no page here" lead="The address may be old, or copied with a letter missing.">
+    <LinkButton to="/">Go to the overview</LinkButton>
+  </Page>
+)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -35,7 +45,7 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="boxes" element={<Boxes />} />
                 <Route path="audit" element={<Audit />} />
                 <Route path="report" element={<Report />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
+                <Route path="*" element={<Nowhere />} />
               </Route>
             </Routes>
           </BrowserRouter>

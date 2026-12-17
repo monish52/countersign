@@ -24,7 +24,9 @@ export default function Records() {
     [busy, setBusy] = useState(false),
     [target, setTarget] = useState<LabRecord | null>(null),
     [value, setValue] = useState('')
-  const live = useLab().records
+  const now = useLab().records,
+    [held, setHeld] = useState<number | null>(null),
+    live = held ?? now // the list waits while a mouse is on it, so a row never moves away from a click
   const { data, error } = useQuery({
     queryKey: ['records', q, live],
     queryFn: () => call<LabRecord[]>(`/records?q=${encodeURIComponent(q)}`),
@@ -39,7 +41,8 @@ export default function Records() {
   }
   const good = result?.problems.length === 0
   const bad = new Set(result?.problems.map((p) => p.seq))
-  const tamper = async () => {
+  const tamper = async (e: { preventDefault: () => void }) => {
+    e.preventDefault()
     if (
       await attempt(
         () => call(`/records/${target!.seq}/tamper`, { value: Number(value) }),
@@ -96,7 +99,7 @@ export default function Records() {
           className="field pl-9! placeholder:text-faint"
         />
       </label>
-      <div className="card overflow-x-auto">
+      <div className="card overflow-x-auto" onMouseEnter={() => setHeld(now)} onMouseLeave={() => setHeld(null)}>
         <table className="w-full text-left text-[15px]">
           <thead className="text-sm text-soft">
             <tr className="border-b border-line">
@@ -122,8 +125,11 @@ export default function Records() {
                 <td className="px-4 py-1 text-right">
                   {r.value !== undefined && r.value !== null && (
                     <button
-                      onClick={() => setTarget(r)}
-                      className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[13px] text-bad hover:bg-bad-bg"
+                      onClick={() => {
+                        setTarget(r)
+                        setValue('')
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[13px] text-bad max-sm:min-h-10 hover:bg-bad-bg"
                     >
                       <Hammer size={13} />
                       Tamper
@@ -140,6 +146,7 @@ export default function Records() {
           </p>
         )}
       </div>
+      {list.length === 300 && <p className="mt-3 text-sm text-soft">These are the newest 300. Search for a tube to see older ones.</p>}
       <Dialog open={target !== null} title={`Change record ${target?.seq ?? ''} in the database`} onClose={() => setTarget(null)}>
         <p className="text-soft">
           This edits the stored data directly, as someone with the database password could. The machine signed{' '}
@@ -148,15 +155,23 @@ export default function Records() {
           </span>
           .
         </p>
-        <label className="mt-4 block text-sm font-medium">
-          Make it say
-          <input value={value} onChange={(e) => setValue(e.target.value)} inputMode="decimal" className="field mt-1 font-mono" autoFocus />
-        </label>
-        <div className="mt-5 flex justify-end">
-          <Button look="bad" disabled={!value.trim() || Number.isNaN(Number(value))} onClick={tamper}>
-            Change it
-          </Button>
-        </div>
+        <form onSubmit={tamper}>
+          <label className="mt-4 block text-sm font-medium">
+            Make it say
+            <input
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              inputMode="decimal"
+              className="field mt-1 font-mono"
+              autoFocus
+            />
+          </label>
+          <div className="mt-5 flex justify-end">
+            <Button look="bad" disabled={!value.trim() || Number.isNaN(Number(value))}>
+              Change it
+            </Button>
+          </div>
+        </form>
       </Dialog>
     </Page>
   )

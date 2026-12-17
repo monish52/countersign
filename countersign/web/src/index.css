@@ -17,7 +17,7 @@
   --color-line: #d3dad6;
   --color-ink: #16231f;
   --color-soft: #50605a;
-  --color-faint: #62716b;
+  --color-faint: #566460;
 
   --color-paper: #fbf7e9;
   --color-paper-line: #e2dabd;
@@ -71,6 +71,10 @@
     outline-offset: 2px;
     border-radius: 4px;
   }
+  .glass :focus-visible,
+  .bg-glass :focus-visible {
+    outline-color: var(--color-digit);
+  }
   ::selection {
     background: #cfd8f6;
   }
@@ -98,6 +102,10 @@
   font-variant-numeric: tabular-nums;
   color: var(--color-digit);
 }
+/* Shown only when something takes a moment, so a quick answer never flashes a spinner. */
+@utility late {
+  animation: late 0.3s 0.4s both;
+}
 @utility field {
   width: 100%;
   background: white;
@@ -106,6 +114,11 @@
   padding: 8px 12px;
 }
 
+@keyframes late {
+  from {
+    opacity: 0;
+  }
+}
 @keyframes sweep {
   from {
     top: 0;

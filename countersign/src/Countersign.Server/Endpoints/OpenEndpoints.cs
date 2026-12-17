@@ -45,6 +45,7 @@ public static class OpenEndpoints
                 b.LastSeq,
                 b.LastHash,
                 b.Status,
+                lastHeat = c.ExecuteScalar<long?>("SELECT MAX(at) FROM events WHERE boxId = @id AND type = 'temperature'", new { id }),
             };
         });
 

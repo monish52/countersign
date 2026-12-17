@@ -114,6 +114,14 @@ public sealed class Readings(Db db, Live live, Auth auth)
             );
             Audit.Add(c, by.Name, "Test finished and signed", sampleId, ResultText(sample, check.Result));
             Comparison.Run(c, sampleId, Clock.Now());
+            // Another test of this batch may be waiting because this one wasn't finished. Now it is.
+            var others = c.Query<string>(
+                    "SELECT id FROM samples WHERE batch = @Batch AND product = @Product AND methodId = @MethodId AND id <> @Id AND status = 'review'",
+                    sample
+                )
+                .ToList();
+            foreach (var other in others)
+                Comparison.Run(c, other, Clock.Now());
         });
         await live.Changed("sample", sampleId);
     }

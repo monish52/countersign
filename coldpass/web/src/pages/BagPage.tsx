@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Printer, ShieldAlert, ShieldCheck } from 'lucide-react'
-import { motion } from 'motion/react'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { type BagFull, call, clock, date, daysText, type Leg, queries, type Reading, Refused, siteName, span, useNetwork } from '../api'
@@ -16,7 +15,7 @@ export default function BagPage() {
   const [target, setTarget] = useState<{ leg: Leg; r: Reading } | null>(null),
     [value, setValue] = useState('')
   const back = (
-    <Button look="ghost" onClick={() => go(-1)}>
+    <Button look="ghost" onClick={() => (history.state?.idx ? go(-1) : go('/stock'))}>
       <ArrowLeft size={16} />
       Back
     </Button>
@@ -76,10 +75,7 @@ export default function BagPage() {
         </>
       }
     >
-      <motion.section
-        key={String(p.proven)}
-        initial={{ opacity: 0, scale: 0.985 }}
-        animate={{ opacity: 1, scale: 1 }}
+      <section
         className={`mb-6 flex flex-wrap items-center gap-5 rounded-[14px] px-6 py-5 text-white ${!p.proven ? 'bg-bad' : p.accepted.length ? 'bg-ink' : 'bg-ok'}`}
       >
         <span className="rounded-xl bg-white px-3 py-2">
@@ -125,20 +121,14 @@ export default function BagPage() {
             </Button>
           </div>
         )}
-      </motion.section>
+      </section>
       <h2 className="mb-1 text-xl font-semibold">Where it has been</h2>
       <p className="no-print mb-4 text-soft">
         Point at a chart to read it. Click a reading to change it in the database, the way someone with the password could.
       </p>
       <ol className="space-y-4">
-        {p.legs.map((l, i) => (
-          <motion.li
-            key={`${l.place}-${l.from}`}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: Math.min(i, 6) * 0.06 }}
-            className="card grid gap-5 p-5 md:grid-cols-[230px_minmax(0,1fr)]"
-          >
+        {p.legs.map((l) => (
+          <li key={`${l.place}-${l.from}`} className="card grid gap-5 p-5 md:grid-cols-[230px_minmax(0,1fr)]">
             <div>
               <h3 className="text-lg font-semibold">{l.name}</h3>
               <p className="text-sm text-soft">
@@ -167,7 +157,7 @@ export default function BagPage() {
                 setValue('')
               }}
             />
-          </motion.li>
+          </li>
         ))}
       </ol>
       <Dialog open={target !== null} title="Change a stored reading" onClose={() => setTarget(null)}>

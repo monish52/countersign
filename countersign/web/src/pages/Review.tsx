@@ -1,6 +1,6 @@
 import { ArrowRight, Check, Sparkles, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { type FindingLine, get, queries, refOf, refsIn, type SampleFull, send, useGet, useMe, usePicture, onDay } from '../api'
 import { HandOver } from '../HandOver'
@@ -18,8 +18,14 @@ export default function Review() {
   const tab = params.get('tab') ?? 'open'
   const { data: all, error } = useGet<FindingLine[]>('/findings')
   const list = (all ?? []).filter((f) => f.status === tab)
-  const picked = list.find((f) => String(f.id) === params.get('id')) ?? list[0]
+  // Found among all of them, not just this tab: if somebody else decides it meanwhile, it stays in view and says so.
+  const picked = all?.find((f) => String(f.id) === params.get('id')) ?? list[0]
+  const detail = useRef<HTMLDivElement>(null)
   const pick = (id: number) => setParams({ tab, id: String(id) }, { replace: true })
+  // The first one is held by its number, so a new problem arriving above it doesn't take its place.
+  useEffect(() => {
+    if (picked && String(picked.id) !== params.get('id')) pick(picked.id)
+  })
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -42,14 +48,14 @@ export default function Review() {
             role="tab"
             aria-selected={tab === k}
             onClick={() => setParams({ tab: k })}
-            className={`relative px-4 py-2.5 text-[15px] ${tab === k ? 'font-medium' : 'text-soft hover:text-ink'}`}
+            className={`relative px-4 py-2.5 text-[15px] max-sm:px-2 ${tab === k ? 'font-medium' : 'text-soft hover:text-ink'}`}
           >
             {t} <span className="text-faint">{all.filter((f) => f.status === k).length}</span>
             {tab === k && <motion.span layoutId="tab" className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-ink" />}
           </button>
         ))}
       </div>
-      {list.length === 0 ? (
+      {!picked ? (
         <Empty title={tab === 'open' ? 'Nothing to decide' : 'Nothing here yet'}>
           {tab === 'open' && (
             <>
@@ -68,7 +74,11 @@ export default function Review() {
               {list.map((f) => (
                 <motion.li key={f.id} layout exit={{ opacity: 0, x: -30 }}>
                   <button
-                    onClick={() => pick(f.id)}
+                    onClick={() => {
+                      pick(f.id)
+                      // On a narrow screen the problem opens below the whole list, out of sight.
+                      if (innerWidth < 1024) detail.current?.scrollIntoView({ block: 'start' })
+                    }}
                     aria-current={f.id === picked.id}
                     className={`w-full rounded-xl border px-4 py-3 text-left transition-colors ${f.id === picked.id ? 'border-ink bg-white' : 'border-line bg-card hover:border-ink/40'}`}
                   >
@@ -83,14 +93,16 @@ export default function Review() {
               ))}
             </AnimatePresence>
           </ul>
-          <Detail key={picked.id} f={picked} />
+          <div ref={detail} className="min-w-0 scroll-mt-4">
+            <Detail key={picked.id} f={picked} onDecided={() => setParams({ tab }, { replace: true })} />
+          </div>
         </div>
       )}
     </Page>
   )
 }
 
-function Detail({ f }: { f: FindingLine }) {
+function Detail({ f, onDecided }: { f: FindingLine; onDecided: () => void }) {
   const { data: d } = useGet<SampleFull>(`/samples/${f.sampleId}`)
   const url = usePicture(d?.sheet && `/sheets/${d.sheet.id}/image`)
   const me = useMe()
@@ -128,6 +140,7 @@ function Detail({ f }: { f: FindingLine }) {
       return
     }
     say(ask === 'yes' ? 'Problem confirmed and signed.' : 'Problem cleared, with your reason on record.')
+    onDecided()
   }
 
   return (
@@ -222,7 +235,7 @@ function Detail({ f }: { f: FindingLine }) {
                   </Button>
                   <Link
                     to={`/samples/${f.sampleId}`}
-                    className="ml-auto flex items-center gap-1.5 text-sm font-medium text-pen hover:underline"
+                    className="ml-auto flex min-h-10 items-center gap-1.5 text-sm font-medium text-pen hover:underline"
                   >
                     Whole record <ArrowRight size={15} />
                   </Link>

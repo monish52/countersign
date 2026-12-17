@@ -1,13 +1,16 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link2, Search, ShieldAlert } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { type AuditLine, send, useGet, when } from '../api'
+import { type AuditLine, get, send, when } from '../api'
 import { Button, Loading, Page, useToast } from '../ui'
 
 export default function Audit() {
   const [q, setQ] = useState('')
-  const { data: list, error } = useGet<AuditLine[]>(`/audit?q=${encodeURIComponent(q)}`)
+  const path = `/audit?q=${encodeURIComponent(q.trim())}`
+  // The list on screen stays until the next one is here, so it doesn't blink at each letter.
+  const { data: list, error } = useQuery({ queryKey: [path], queryFn: () => get<AuditLine[]>(path), placeholderData: keepPreviousData })
   const [result, setResult] = useState<{ ok: boolean; count: number; brokenAt?: number } | null>(null),
     [busy, setBusy] = useState(false)
   const say = useToast()
@@ -43,14 +46,14 @@ export default function Audit() {
           {result.ok ? `All ${result.count} lines link up.` : `The chain breaks at line ${result.brokenAt}.`}
         </motion.p>
       )}
-      <label className="relative mb-4 block w-80">
+      <label className="relative mb-4 block w-80 max-w-full">
         <Search size={16} className="absolute top-1/2 left-3 -translate-y-1/2 text-faint" />
         <input
           type="search"
           aria-label="Search the audit trail"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Person, action or sample"
+          placeholder="Person, action or test number"
           className="field pl-9! placeholder:text-faint"
         />
       </label>

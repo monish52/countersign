@@ -1,15 +1,18 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Printer } from 'lucide-react'
 import { useState } from 'react'
-import { type FindingLine, type Period, useGet, onDay } from '../api'
+import { type FindingLine, get, type Period, useGet, onDay } from '../api'
 import { Button, Loading, Page, SeverityPill } from '../ui'
 
 /** What a head of quality would get after a 30-day check. Prints to PDF from the browser. */
 export default function Report() {
   const [days, setDays] = useState(30)
   const [now] = useState(() => Date.now()) // the report is a snapshot, so its time doesn't move while it is open
-  const { data: p, error } = useGet<Period>(`/report?days=${days}`)
+  const path = `/report?days=${days}`
+  // The old numbers stay until the new ones are here, so changing the period doesn't blank the page.
+  const { data: p, error } = useQuery({ queryKey: [path], queryFn: () => get<Period>(path), placeholderData: keepPreviousData })
   const serious = (useGet<FindingLine[]>('/findings').data ?? []).filter(
-    (f) => f.severity === 'critical' && f.status !== 'cleared' && f.raisedAt > now - days * 86_400_000,
+    (f) => f.severity === 'critical' && f.status !== 'cleared' && f.raisedAt > now - (p?.days ?? days) * 86_400_000,
   )
   if (!p) return <Loading error={error} />
   const r = p.readings
@@ -17,7 +20,7 @@ export default function Report() {
   return (
     <Page
       title="What the machines recorded"
-      lead={`Site report for the last ${days} days. Made ${onDay(now)}. Practice data.`}
+      lead={`Site report for the last ${p.days} days. Made ${onDay(now)}. Practice data.`}
       actions={
         <>
           <label className="flex items-center gap-2 text-sm text-soft">
@@ -48,7 +51,7 @@ export default function Report() {
         </p>
         <dl className="mt-6 grid grid-cols-2 gap-x-8 gap-y-5 border-t border-line pt-5 sm:grid-cols-4">
           {[
-            ['Tests finished', r.tests],
+            ['Tests finished without paper', r.tests],
             ['Left out with a reason', r.explained],
             ['Read from a photo', r.fromPhoto],
             ['Typed by hand', r.typed],
@@ -121,8 +124,8 @@ export default function Report() {
         <ul className="divide-y divide-line">
           {serious.map((f) => (
             <li key={f.id} className="grid gap-x-6 gap-y-1 py-3 md:grid-cols-[110px_minmax(0,1fr)_minmax(0,1fr)]">
-              <span className="font-mono text-sm">
-                {f.sampleId}
+              <span className="text-sm">
+                <span className="font-mono">{f.sampleId}</span>
                 <span className="mt-1 block">
                   <SeverityPill severity={f.severity} />
                 </span>

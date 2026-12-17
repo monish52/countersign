@@ -98,6 +98,34 @@ public class DirectCheckerTests
     }
 
     [Fact]
+    public void Doing_both_weighings_again_after_a_spill_is_honest_work()
+    {
+        var (before, after) = (Saw(EventTypes.Weight, "before", 2.0150, "g"), Saw(EventTypes.Weight, "after", 1.9725, "g"));
+        BoxEvent[] events =
+        [
+            Saw(EventTypes.Scan, "scan"),
+            before,
+            after,
+            Saw(EventTypes.Weight, "before", 2.1150, "g"),
+            Saw(EventTypes.Weight, "after", 2.0700, "g"),
+        ];
+        events[0].At = 0;
+        var r = Check(Methods.Water, events, [Not(before, "Spilled"), Not(after, "Spilled")]);
+        Assert.All(r.Findings, f => Assert.Equal(Severity.Minor, f.Severity));
+        Assert.Equal(2, r.Findings.Count);
+    }
+
+    [Fact]
+    public void Powder_that_gained_weight_by_drying_is_never_a_pass()
+    {
+        var r = Check(
+            Methods.Water,
+            [Saw(EventTypes.Scan, "scan"), Saw(EventTypes.Weight, "before", 1.9725, "g"), Saw(EventTypes.Weight, "after", 2.0150, "g")]
+        );
+        Assert.Equal((Rules.NoResult, Severity.Critical), (Assert.Single(r.Findings).Rule, r.Findings[0].Severity));
+    }
+
+    [Fact]
     public void Setting_the_newest_aside_brings_the_older_one_back()
     {
         var good = Saw(EventTypes.Weight, "before", 2.0092, "g");
@@ -302,6 +330,19 @@ public class DirectCheckerTests
         var rules = CheckPlate(events).Findings.Select(f => f.Rule).ToList();
         Assert.Contains(Rules.CountedTooSoon, rules);
         Assert.Contains(Rules.WrongOrder, rules);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_plate_warmed_only_after_it_was_counted_is_caught(bool typed)
+    {
+        var events = Plate();
+        events[3].At = events[4].At + Hour; // into the incubator after the photo
+        TypedIn[] count = typed ? [new("plate", 2, "Meera N", events[4].At)] : [];
+        if (typed)
+            events.RemoveAt(4);
+        Assert.Contains(CheckPlate(events, typed: count).Findings, f => f is { Rule: Rules.CountedTooSoon, Severity: Severity.Critical });
     }
 
     [Fact]

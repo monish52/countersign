@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight, X } from 'lucide-react'
 import { motion } from 'motion/react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { type SampleLine, useGet } from './api'
 import { Button, useToast } from './ui'
@@ -11,7 +11,10 @@ async function point(spot: string) {
     const it = document.querySelector(`[data-guide="${spot}"]`)
     if (it) {
       await new Promise((r) => setTimeout(r, 500)) // the rows slide in first
-      it.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      // On a small screen the guide lies over the bottom of the page, so the middle is the middle of what is left.
+      const covered = innerWidth < 1024 ? (document.querySelector<HTMLElement>('[data-guide-card]')?.offsetHeight ?? 0) : 0
+      const box = it.getBoundingClientRect()
+      scrollBy({ top: box.top - Math.max(24, (innerHeight - covered - box.height) / 2), behavior: 'smooth' })
       const ring = (opacity: number, gap: number) => ({
         outline: `4px solid rgb(31 58 158 / ${opacity})`,
         outlineOffset: `${gap}px`,
@@ -29,13 +32,16 @@ async function point(spot: string) {
 export default function Guide({ onClose }: { onClose: () => void }) {
   const [at, setAt] = useState(() => Number(sessionStorage.getItem('guide-step') ?? 0))
   const go = useNavigate()
-  const samples = useGet<SampleLine[]>('/samples').data ?? []
-  const find = (method: string, ...status: string[]) => samples.filter((s) => s.methodId === method && status.includes(s.status))
+  const all = useGet<SampleLine[]>('/samples').data
+  const samples = all ?? []
+  // A test keeps its problems after a person has decided them, so these two can still be shown then.
+  const caught = (method: string, problems: number) =>
+    samples.find((s) => s.methodId === method && s.openCount + s.confirmedCount >= problems)
   const page = (kind: string, s?: SampleLine) => (s ? `/${kind}/${s.id}` : `/${kind}`)
-  const glove = find('leak', 'review')[0]
-  const missing = find('air-plate', 'review')[0]
-  // The plate that has been warm long enough is the one with the most behind it.
-  const plate = find('air-plate', 'testing').sort((a, b) => b.eventCount - a.eventCount)[0]
+  const glove = caught('leak', 1)
+  const missing = caught('air-plate', 4)
+  // The plate that is ready to count has four records behind it. One that only has a label was never collected.
+  const plate = samples.find((s) => s.methodId === 'air-plate' && s.status === 'testing' && s.eventCount > 3)
 
   const steps = [
     {
@@ -48,18 +54,21 @@ export default function Guide({ onClose }: { onClose: () => void }) {
       title: 'The result nobody mentioned',
       text: 'This glove failed its leak test, then passed on a second try. Only the pass was used, and nobody said why. Both are kept here.',
       to: page('samples', glove),
+      gone: !glove,
       spot: 'left-out',
     },
     {
       title: 'A plate that was never in the room',
       text: 'Somebody typed a count for this plate. But nobody collected it, and no camera saw it. US inspectors described a case like this at a real factory.',
       to: page('samples', missing),
+      gone: !missing,
       spot: 'problem',
     },
     {
       title: 'Do a test yourself',
       text: 'This plate has been warm for three days and is ready to count. Photograph it and sign. You type nothing but your PIN.',
       to: page('bench', plate),
+      gone: !plate,
       spot: 'step',
     },
     {
@@ -78,53 +87,87 @@ export default function Guide({ onClose }: { onClose: () => void }) {
   const move = (to: number) => {
     setAt(to)
     sessionStorage.setItem('guide-step', String(to))
-    go(steps[to].to)
+    if (!steps[to].gone) go(steps[to].to)
   }
   const s = steps[Math.min(at, steps.length - 1)]
+  const done = all !== undefined && s.gone // somebody already decided this one, or finished the test
   const say = useToast()
+  const [looking, setLooking] = useState(false)
+  const room = useRef<HTMLDivElement>(null)
   useEffect(() => void point(s.spot), [s.spot])
   const show = async () => {
     go(s.to)
-    if (!(await point(s.spot))) say('That one has been dealt with. Start the practice lab again, from your name below the menu.', true)
+    setLooking(true)
+    const there = await point(s.spot)
+    setLooking(false)
+    if (!there) say('That one has been dealt with. Start the practice lab again, from your name below the menu.', true)
   }
 
   return (
-    <motion.section
-      aria-label="Guided demo"
-      drag
-      dragMomentum={false}
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="no-print glass fixed right-6 bottom-6 z-40 w-[340px] cursor-grab p-4 shadow-[0_24px_60px_-18px_rgb(22_35_31/.6)] active:cursor-grabbing"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <h2 className="text-lg font-semibold text-white">{s.title}</h2>
-        <button onClick={onClose} aria-label="Close the guide" className="-m-1 rounded-md p-1 text-digit-dim hover:text-white">
-          <X size={17} />
-        </button>
-      </div>
-      <p className="mt-1 text-[15px] text-[#cfdad5]">{s.text}</p>
-      <div className="mt-4 flex items-center gap-2">
-        <div className="mr-auto flex gap-1.5" aria-label={`Step ${at + 1} of ${steps.length}`}>
-          {steps.map((_, i) => (
-            <button
-              key={i}
-              aria-label={`Go to step ${i + 1}`}
-              onClick={() => move(i)}
-              className={`h-2 rounded-full transition-all ${i === at ? 'w-5 bg-digit' : 'w-2 bg-glass-line hover:bg-digit-dim'}`}
-            />
-          ))}
+    <div ref={room} className="no-print pointer-events-none fixed inset-2 z-40">
+      <motion.section
+        aria-label="Guided demo"
+        data-guide-card
+        drag
+        dragConstraints={room}
+        dragElastic={0}
+        dragMomentum={false}
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="glass pointer-events-auto absolute right-4 bottom-4 w-[340px] cursor-grab p-4 max-sm:right-0 max-sm:bottom-0 max-sm:w-[calc(100vw-84px)] shadow-[0_24px_60px_-18px_rgb(22_35_31/.6)] active:cursor-grabbing"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="text-lg font-semibold text-white">{s.title}</h2>
+          <button
+            onClick={onClose}
+            aria-label="Close the guide"
+            className="-m-2 rounded-md p-2 text-digit-dim hover:text-white max-sm:-m-3 max-sm:p-3"
+          >
+            <X size={17} />
+          </button>
         </div>
-        <Button look="glass" disabled={at === 0} onClick={() => move(at - 1)} aria-label="Back">
-          <ArrowLeft size={15} />
-        </Button>
-        <Button look="glass" onClick={show}>
-          Show me
-        </Button>
-        <Button look="glass" disabled={at === steps.length - 1} onClick={() => move(at + 1)} aria-label="Next">
-          <ArrowRight size={15} />
-        </Button>
-      </div>
-    </motion.section>
+        <p className="mt-1 text-[15px] text-[#cfdad5]">{s.text}</p>
+        {done && (
+          <p className="mt-2 text-[15px] text-digit">
+            This one is already finished. Go to the next step, or start the practice lab again from your name below the menu.
+          </p>
+        )}
+        <div className="mt-4 flex items-center gap-2">
+          <span className="mr-auto text-sm text-digit-dim sm:hidden">
+            {at + 1} of {steps.length}
+          </span>
+          <div role="group" className="mr-auto flex max-sm:hidden" aria-label={`Step ${at + 1} of ${steps.length}`}>
+            {steps.map((_, i) => (
+              <button
+                key={i}
+                aria-label={`Go to step ${i + 1}`}
+                aria-current={i === at ? 'step' : undefined}
+                onClick={() => move(i)}
+                className="group py-3.5 pr-1.5"
+              >
+                <span
+                  className={`block h-2 rounded-full transition-all ${i === at ? 'w-5 bg-digit' : 'w-2 bg-digit-dim/55 group-hover:bg-digit-dim'}`}
+                />
+              </button>
+            ))}
+          </div>
+          <Button look="glass" className="max-sm:min-h-10" disabled={at === 0} onClick={() => move(at - 1)} aria-label="Back">
+            <ArrowLeft size={15} />
+          </Button>
+          <Button look="glass" className="max-sm:min-h-10" busy={looking} disabled={done || !all} onClick={show}>
+            Show me
+          </Button>
+          <Button
+            look="glass"
+            className="max-sm:min-h-10"
+            disabled={at === steps.length - 1}
+            onClick={() => move(at + 1)}
+            aria-label="Next"
+          >
+            <ArrowRight size={15} />
+          </Button>
+        </div>
+      </motion.section>
+    </div>
   )
 }

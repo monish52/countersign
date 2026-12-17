@@ -1,6 +1,6 @@
 import { ArrowRight, BellRing, Check, FastForward, Pause, Play, Siren, Unplug, Wrench, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
   bags,
@@ -26,10 +26,24 @@ export default function Live() {
   const n = useNetwork()
   const [picked, setPicked] = useState<string | null>(null),
     [asking, setAsking] = useState(false)
+  const side = useRef<HTMLElement>(null)
   const trip = n.trips.find((t) => t.box.id === picked),
     site = n.sites.find((s) => s.id === picked)
+  if (picked && !trip && !site) setPicked(null) // the box arrived, and its name will be used again
   return (
     <main className="mx-auto grid w-full max-w-[1480px] items-start gap-5 px-6 pt-5 pb-10 lg:grid-cols-[minmax(0,1fr)_410px]">
+      <header className="lg:col-span-2">
+        <h1 className="text-2xl font-semibold">Five blood sites, one shared stock</h1>
+        <p className="mt-1 max-w-[92ch] text-soft">
+          Coldpass moves bags to where they will be used, and signs a record showing each one stayed cold.{' '}
+          <b className="font-medium text-ink">We tested this idea and dropped it.</b> Most of the saving comes from sharing stock, which
+          others already sell.{' '}
+          <Link to="/worth-it" className="text-pen underline">
+            See the numbers
+          </Link>
+          . To try it, approve a suggested move and click its box on the map.
+        </p>
+      </header>
       <div className="min-w-0 space-y-4">
         <TimeBar n={n} />
         <CityMap network={n} picked={picked} onPick={(id) => setPicked(id === picked ? null : id)} />
@@ -46,8 +60,8 @@ export default function Live() {
         </p>
         <Counters n={n} />
       </div>
-      <aside className="space-y-4">
-        <AnimatePresence mode="wait">
+      <aside ref={side} className="scroll-mt-20 space-y-4">
+        <AnimatePresence mode="wait" initial={false}>
           {trip ? (
             <Panel key={trip.box.id} onClose={() => setPicked(null)}>
               <BoxPanel id={trip.box.id} />
@@ -58,34 +72,44 @@ export default function Live() {
             </Panel>
           ) : null}
         </AnimatePresence>
-        {n.emergency && (!n.emergency.done || n.t - n.emergency.done < 120) && <EmergencyCard n={n} />}
-        {n.alarms.map((a) => (
-          <AlarmCard key={a.id} n={n} id={a.id} />
-        ))}
-        {n.held.length > 0 && <HeldCard n={n} />}
+        <AnimatePresence initial={false}>
+          {n.emergency && (!n.emergency.done || n.t - n.emergency.done < 120) && <EmergencyCard key="emergency" n={n} />}
+          {n.alarms.map((a) => (
+            <AlarmCard key={a.id} n={n} id={a.id} />
+          ))}
+          {n.held.length > 0 && <HeldCard key="held" n={n} />}
+        </AnimatePresence>
         <Plans n={n} />
         <Button look="bad" className="min-h-11 w-full" onClick={() => setAsking(true)} disabled={!!n.emergency && !n.emergency.done}>
-          <Siren size={17} />A hospital has an emergency
+          <Siren size={17} />
+          {n.emergency && !n.emergency.done ? 'One emergency is already open' : 'A hospital has an emergency'}
         </Button>
         <section className="card p-4">
           <h2 className="mb-2 text-lg font-semibold">What happened</h2>
           <ul className="space-y-2">
-            {n.notes.slice(0, 8).map((x) => (
-              <motion.li
-                key={x.id}
-                layout
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="grid grid-cols-[44px_minmax(0,1fr)] gap-2 text-sm"
-              >
-                <span className="font-mono text-[13px] text-faint">{clock(n, x.at)}</span>
-                <span className={x.kind === 'bad' ? 'text-bad' : ''}>{x.text}</span>
-              </motion.li>
-            ))}
+            <AnimatePresence initial={false}>
+              {n.notes.slice(0, 8).map((x) => (
+                <motion.li
+                  key={x.id}
+                  layout
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  className="grid grid-cols-[44px_minmax(0,1fr)] gap-2 text-sm"
+                >
+                  <span className="font-mono text-[13px] text-faint">{clock(n, x.at)}</span>
+                  <span className={x.kind === 'bad' ? 'text-bad' : ''}>{x.text}</span>
+                </motion.li>
+              ))}
+            </AnimatePresence>
           </ul>
         </section>
       </aside>
-      <EmergencyDialog open={asking} onClose={() => setAsking(false)} n={n} />
+      <EmergencyDialog
+        open={asking}
+        onClose={() => setAsking(false)}
+        onSent={() => side.current?.scrollIntoView({ behavior: 'smooth' })}
+        n={n}
+      />
     </main>
   )
 }
@@ -117,7 +141,7 @@ function TimeBar({ n }: { n: Network }) {
             key={v}
             aria-pressed={n.speed === v}
             onClick={() => attempt(() => call('/clock', { speed: v }))}
-            className={`rounded-md px-2.5 py-1 text-sm ${n.speed === v ? 'bg-digit text-ink' : 'text-[#cfdad5] hover:bg-glass'}`}
+            className={`rounded-md px-2.5 py-1 text-sm max-sm:min-h-10 ${n.speed === v ? 'bg-digit text-ink' : 'text-[#cfdad5] hover:bg-glass'}`}
           >
             {t}
           </button>
@@ -130,20 +154,28 @@ function TimeBar({ n }: { n: Network }) {
   )
 }
 
-const Panel = ({ children, onClose }: { children: ReactNode; onClose: () => void }) => (
-  <motion.section
-    initial={{ opacity: 0, y: 10 }}
-    animate={{ opacity: 1, y: 0 }}
-    exit={{ opacity: 0, y: 6 }}
-    transition={{ duration: 0.16 }}
-    className="card relative border-pen! p-5"
-  >
-    <button onClick={onClose} aria-label="Close" className="absolute top-4 right-4 rounded-lg p-1.5 text-soft hover:bg-ink/7">
-      <X size={17} />
-    </button>
-    {children}
-  </motion.section>
-)
+function Panel({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+  const ref = useRef<HTMLElement>(null)
+  // On a narrow screen it opens below the map, where nobody would see it.
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [])
+  return (
+    <motion.section
+      ref={ref}
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: 6 }}
+      transition={{ duration: 0.16 }}
+      className="card relative scroll-my-20 border-pen! p-5"
+    >
+      <button onClick={onClose} aria-label="Close" className="absolute top-4 right-4 rounded-lg p-1.5 text-soft hover:bg-ink/7">
+        <X size={17} />
+      </button>
+      {children}
+    </motion.section>
+  )
+}
 
 function BoxPanel({ id }: { id: string }) {
   const n = useNetwork(),
@@ -341,6 +373,7 @@ function AlarmCard({ n, id }: { n: Network; id: number }) {
 
 function HeldCard({ n }: { n: Network }) {
   const attempt = useTry()
+  const [sent, setSent] = useState(0)
   const lots = Object.entries(Object.groupBy(n.held, (b) => `${b.site} ${b.held}`)) as [string, typeof n.held][]
   return (
     <motion.section
@@ -356,7 +389,10 @@ function HeldCard({ n }: { n: Network }) {
       <ul className="divide-y divide-line">
         {lots.map(([key, list]) => {
           const b = list[0]
-          const decide = (release: boolean) => attempt(() => call(`/bags/${b.id}/decide`, { release, alike: true }))
+          const decide = async (release: boolean) => {
+            setSent(b.id)
+            if (!(await attempt(() => call(`/bags/${b.id}/decide`, { release, alike: true })))) setSent(0)
+          }
           return (
             <li key={key} className="py-2.5">
               <p className="text-[15px]">
@@ -379,10 +415,10 @@ function HeldCard({ n }: { n: Network }) {
                 ))}
               </div>
               <div className="flex gap-2">
-                <Button look="plain" onClick={() => decide(true)}>
+                <Button look="plain" disabled={sent === b.id} onClick={() => decide(true)}>
                   Release{list.length > 1 ? ' all' : ''}
                 </Button>
-                <Button look="ghost" onClick={() => decide(false)}>
+                <Button look="ghost" disabled={sent === b.id} onClick={() => decide(false)}>
                   Discard{list.length > 1 ? ' all' : ''}
                 </Button>
               </div>
@@ -421,7 +457,7 @@ function Plans({ n }: { n: Network }) {
         </p>
       )}
       <ul className="space-y-3">
-        <AnimatePresence>
+        <AnimatePresence initial={false}>
           {[...urgent, ...n.plans.filter((p) => p.why !== 'urgent')].map((p, i) => (
             <PlanCard key={p.id} n={n} p={p} first={i === 0} />
           ))}
@@ -433,6 +469,11 @@ function Plans({ n }: { n: Network }) {
 
 function PlanCard({ n, p, first }: { n: Network; p: Plan; first: boolean }) {
   const attempt = useTry()
+  const [sent, setSent] = useState(false)
+  const answer = async (what: string) => {
+    setSent(true)
+    if (!(await attempt(() => call(`/plans/${p.id}/${what}`, {})))) setSent(false)
+  }
   const [open, setOpen] = useState(first) // only the first card starts open, so the list can be read at a glance
   const byGroup = Object.entries(Object.groupBy(p.items, (i) => i.group))
     .map(([g, l]) => `${l!.length} ${g}`)
@@ -497,8 +538,10 @@ function PlanCard({ n, p, first }: { n: Network; p: Plan; first: boolean }) {
         </>
       )}
       <div className="mt-3 flex gap-2">
-        <Button onClick={() => attempt(() => call(`/plans/${p.id}/approve`, {}))}>{p.why === 'urgent' ? 'Send it now' : 'Approve'}</Button>
-        <Button look="ghost" onClick={() => attempt(() => call(`/plans/${p.id}/decline`, {}))}>
+        <Button disabled={sent} onClick={() => answer('approve')}>
+          {p.why === 'urgent' ? 'Send it now' : 'Approve'}
+        </Button>
+        <Button look="ghost" disabled={sent} onClick={() => answer('decline')}>
           Not now
         </Button>
       </div>
@@ -559,7 +602,7 @@ function EmergencyCard({ n }: { n: Network }) {
   )
 }
 
-function EmergencyDialog({ open, onClose, n }: { open: boolean; onClose: () => void; n: Network }) {
+function EmergencyDialog({ open, onClose, onSent, n }: { open: boolean; onClose: () => void; onSent: () => void; n: Network }) {
   const [site, setSite] = useState('east'),
     [group, setGroup] = useState('O+'),
     [units, setUnits] = useState(8)
@@ -569,7 +612,9 @@ function EmergencyDialog({ open, onClose, n }: { open: boolean; onClose: () => v
       <form
         onSubmit={async (e) => {
           e.preventDefault()
-          if (await attempt(() => call('/emergency', { site, group, units }))) onClose()
+          if (!(await attempt(() => call('/emergency', { site, group, units })))) return
+          onClose()
+          onSent()
         }}
         className="space-y-4"
       >

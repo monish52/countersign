@@ -18,8 +18,9 @@ export function Button({
   return (
     <button
       {...rest}
+      onClick={(e) => e.detail < 2 && rest.onClick?.(e)} // a double click does the thing once
       disabled={rest.disabled || busy}
-      className={`inline-flex min-h-9 items-center justify-center gap-2 rounded-[9px] px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-[background,border-color,transform] duration-150 active:translate-y-px ${looks[look]} ${className}`}
+      className={`inline-flex min-h-9 items-center justify-center gap-2 rounded-[9px] max-sm:min-h-10 px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-[background,border-color,transform] duration-150 active:translate-y-px ${looks[look]} ${className}`}
     >
       {busy && <Loader2 size={15} className="animate-spin" />}
       {children}
@@ -28,12 +29,7 @@ export function Button({
 }
 
 export const Page = ({ title, lead, actions, children }: { title: string; lead?: ReactNode; actions?: ReactNode; children: ReactNode }) => (
-  <motion.main
-    initial={{ opacity: 0, y: 6 }}
-    animate={{ opacity: 1, y: 0 }}
-    transition={{ duration: 0.2 }}
-    className="mx-auto w-full max-w-[1280px] px-8 pt-8 pb-16"
-  >
+  <main className="mx-auto w-full max-w-[1280px] px-4 pt-8 pb-16 sm:px-8">
     <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 className="text-[30px] leading-tight font-semibold">{title}</h1>
@@ -42,7 +38,7 @@ export const Page = ({ title, lead, actions, children }: { title: string; lead?:
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </header>
     {children}
-  </motion.main>
+  </main>
 )
 
 export function Dialog({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
@@ -66,7 +62,11 @@ export function Dialog({ open, title, onClose, children }: { open: boolean; titl
         <div className="p-6">
           <div className="mb-4 flex items-start justify-between gap-4">
             <h2 className="text-xl font-semibold">{title}</h2>
-            <button onClick={onClose} aria-label="Close" className="-m-1.5 rounded-lg p-1.5 text-soft hover:bg-ink/7">
+            <button
+              onClick={onClose}
+              aria-label="Close"
+              className="-m-1.5 grid size-9 place-items-center rounded-lg text-soft max-sm:size-10 hover:bg-ink/7"
+            >
               <X size={18} />
             </button>
           </div>
@@ -109,7 +109,7 @@ export function Toasts({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={say}>
       {children}
-      <div role="status" className="pointer-events-none fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 flex-col items-center gap-2">
+      <div role="status" className="pointer-events-none fixed bottom-12 left-1/2 z-50 flex -translate-x-1/2 flex-col items-center gap-2">
         <AnimatePresence>
           {list.map((t) => (
             <motion.div

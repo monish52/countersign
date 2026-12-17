@@ -8,16 +8,16 @@ import { Slider, Station, type StationProps } from '../parts'
 export function Hplc({ id, step, method, act }: StationProps & { method: Method }) {
   const [real, setReal] = useState(step.typical),
     [busy, setBusy] = useState(false),
-    [count, setCount] = useState(0)
+    [ran, setRan] = useState({ count: 0, value: step.typical })
   const run = async () => {
     setBusy(true)
-    setCount((c) => c + 1)
+    setRan((r) => ({ count: r.count + 1, value: real }))
     await new Promise((r) => setTimeout(r, 2200))
     await act('practice/hplc', { sampleId: id, value: real })
     await new Promise((r) => setTimeout(r, 900))
     setBusy(false)
   }
-  const peak = 14 + (real - 90) * 5.6
+  const peak = 14 + (ran.value - 90) * 5.6
   return (
     <Station
       title={step.label}
@@ -42,9 +42,9 @@ export function Hplc({ id, step, method, act }: StationProps & { method: Method 
       <div className="glass w-full max-w-[560px] p-5">
         <svg viewBox="0 0 400 130" className="w-full" aria-hidden>
           <path d="M0 120H400" stroke="#34473f" />
-          {count > 0 && (
+          {ran.count > 0 && (
             <motion.path
-              key={count}
+              key={ran.count}
               d={`M0 118 C60 118 70 108 84 108 S100 118 130 118 C190 118 200 ${118 - peak} 216 ${118 - peak} S240 118 280 118 C300 118 306 110 314 110 S326 118 400 118`}
               fill="none"
               stroke="#b6ee7a"

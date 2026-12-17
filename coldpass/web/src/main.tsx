@@ -1,9 +1,9 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, Map, PackageOpen, PlayCircle, RotateCcw, Scale, ShieldCheck, X } from 'lucide-react'
-import { motion } from 'motion/react'
-import { StrictMode, useState } from 'react'
+import { motion, MotionConfig } from 'motion/react'
+import { StrictMode, useLayoutEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
+import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { call, NetworkContext, queries, useLiveNetwork } from './api'
 import './index.css'
 import BagPage from './pages/BagPage'
@@ -31,6 +31,11 @@ function App() {
     setGuide(on)
     sessionStorage.setItem('guide', on ? 'on' : 'off')
   }
+  const { pathname } = useLocation(),
+    how = useNavigationType()
+  useLayoutEffect(() => {
+    if (how !== 'POP') scrollTo(0, 0) // a new page starts at its top, and going back keeps its place
+  }, [pathname, how])
   const reset = async () => {
     setResetting(true)
     go('/')
@@ -41,19 +46,19 @@ function App() {
   }
   return (
     <div className="min-h-dvh">
-      <header className="no-print sticky top-0 z-30 flex flex-wrap items-center gap-x-8 gap-y-1 border-b border-line bg-[#f3f6f4] px-6 py-2.5">
+      <header className="no-print z-30 flex flex-wrap items-center gap-x-8 gap-y-1 border-b border-line bg-[#f3f6f4] px-6 py-2.5 lg:sticky lg:top-0">
         <NavLink to="/" className="flex items-center gap-2.5 font-display text-[19px] font-semibold tracking-tight">
           <img src="/favicon.svg" width="28" height="28" alt="" />
           Coldpass
         </NavLink>
-        <nav className="flex gap-1">
+        <nav className="flex gap-1 max-sm:-mx-3 max-sm:grid max-sm:w-[calc(100%+24px)] max-sm:grid-cols-2">
           {places.map((p) => (
             <NavLink
               key={p.to}
               to={p.to}
               end={p.to === '/'}
               className={({ isActive }) =>
-                `relative flex min-h-9 items-center gap-2 rounded-[10px] px-3 text-[15px] ${isActive ? 'font-medium text-ink' : 'text-soft hover:text-ink'}`
+                `relative flex min-h-9 items-center gap-2 rounded-[10px] px-3 text-[15px] max-sm:min-h-10 ${isActive ? 'font-medium text-ink' : 'text-soft hover:text-ink'}`
               }
             >
               {({ isActive }) => (
@@ -72,10 +77,10 @@ function App() {
             </NavLink>
           ))}
         </nav>
-        <div className="ml-auto flex gap-1">
+        <div className="ml-auto flex gap-1 max-sm:-mx-3">
           <button
             onClick={() => showGuide(!guide)}
-            className="flex min-h-9 items-center gap-2 rounded-[10px] px-3 text-sm text-soft hover:bg-ink/6 hover:text-ink"
+            className="flex min-h-9 items-center gap-2 rounded-[10px] px-3 text-sm text-soft max-sm:min-h-10 hover:bg-ink/6 hover:text-ink"
           >
             <PlayCircle size={16} />
             {guide ? 'Hide the guide' : 'Guided demo'}
@@ -83,7 +88,7 @@ function App() {
           <button
             onClick={() => setAsking(true)}
             disabled={resetting}
-            className="flex min-h-9 items-center gap-2 rounded-[10px] px-3 text-sm text-soft hover:bg-ink/6 hover:text-ink"
+            className="flex min-h-9 items-center gap-2 rounded-[10px] px-3 text-sm text-soft max-sm:min-h-10 hover:bg-ink/6 hover:text-ink"
           >
             <RotateCcw size={15} className={resetting ? 'animate-spin' : ''} />
             {resetting ? 'Setting up' : 'Start again'}
@@ -109,8 +114,12 @@ function App() {
         </p>
       )}
       {lost && (
-        <p role="alert" className="bg-warn-bg px-6 py-2 text-center text-sm text-[#5d4310]">
-          The server has stopped answering. Everything is saved and carries on when it comes back.
+        <p
+          role="alert"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-[#e5cf94] bg-warn-bg px-6 py-2 text-center text-sm text-[#5d4310]"
+        >
+          The server has stopped answering, so this page is standing still. Everything is saved, and it carries on by itself when the server
+          is back.
         </p>
       )}
       {!network ? (
@@ -213,11 +222,13 @@ function Guide({ onClose }: { onClose: () => void }) {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queries}>
-      <Toasts>
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
-      </Toasts>
+      <MotionConfig reducedMotion="user">
+        <Toasts>
+          <BrowserRouter>
+            <App />
+          </BrowserRouter>
+        </Toasts>
+      </MotionConfig>
     </QueryClientProvider>
   </StrictMode>,
 )

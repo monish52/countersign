@@ -41,7 +41,11 @@ builder.Services.AddSingleton<IMachine>(plateCamera).AddSingleton<IMachine>(disp
 builder.Services.AddHostedService<Sender>();
 var practiceLab = config.GetValue("Practice", false);
 if (practiceLab)
-    builder.Services.AddHostedService(p => new PracticeIncubator(incubator, p.GetRequiredService<BoxState>()));
+    builder.Services.AddHostedService(p => new PracticeIncubator(
+        incubator,
+        p.GetRequiredService<BoxState>(),
+        p.GetRequiredService<ILogger<PracticeIncubator>>()
+    ));
 
 var app = builder.Build();
 app.UseCors();
@@ -73,7 +77,13 @@ app.MapGet("/box/status", Snapshot);
 app.MapGet("/box/machines", (IEnumerable<IMachine> machines, ScaleWatcher scale) => machines.Select(m => m.View).Prepend(scale.View));
 
 // What the analyst is doing, so the box knows what the next number is for.
-app.MapPost("/box/work", (Work w, Bench bench) => bench.Set(w.SampleId, w.Step, w.Type, w.By));
+app.MapPost("/box/work", (Work w, Bench bench, ScaleWatcher scale) =>
+{
+    bench.Set(w.SampleId, w.Step, w.Type, w.By);
+    // The scale follows the bench like every other machine, also after the box was started again.
+    var (sampleId, step) = bench.For(EventTypes.Weight);
+    scale.WorkingOn(sampleId, step, recordByItself: step is not null);
+});
 
 // Server-sent events: one long answer the page listens to, so the scale display moves as the scale does.
 app.MapGet("/box/live", async (HttpContext http, BoxState box, Bench bench, ScaleWatcher scale, IEnumerable<IMachine> machines, CancellationToken ct) =>

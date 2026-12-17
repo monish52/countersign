@@ -20,6 +20,7 @@ public sealed class Report(Db db)
             readings = Readings(c, 30),
             overdue = Overdue(c),
             strays = Strays(c, 30),
+            strayCount = StrayCount(c, 30),
             quiet = Machines(c).Where(m => m.Quiet).ToList(),
             activity = c.Query<AuditRow>("SELECT * FROM audit ORDER BY seq DESC LIMIT 12").ToList(),
         };
@@ -46,6 +47,12 @@ public sealed class Report(Db db)
     /// Readings that belong to no test: a trial run under a made-up name, or a machine used while no test was open.
     /// No officer would ever meet them on a test's page, so they get a list of their own.
     /// </summary>
+    static int StrayCount(NpgsqlConnection c, int days) =>
+        c.ExecuteScalar<int>(
+            "SELECT COUNT(*) FROM events e WHERE e.type = ANY(@ReadingTypes) AND e.at >= @from AND NOT EXISTS (SELECT 1 FROM samples s WHERE s.id = e.sampleId)",
+            new { ReadingTypes, from = Clock.Now() - days * Day }
+        );
+
     static List<StrayReading> Strays(NpgsqlConnection c, int days) =>
         [
             .. c.Query<StrayReading>(

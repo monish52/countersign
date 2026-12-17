@@ -74,7 +74,7 @@ export function EveryReading({ d, step, flagged }: { d: SampleFull; step?: strin
                   </button>
                 )}
                 {e?.photoSha && e.type !== 'photo' && (
-                  <button onClick={() => setOpen(e)} className="flex items-center gap-1.5 text-sm text-pen hover:underline">
+                  <button onClick={() => setOpen(e)} className="flex min-h-10 items-center gap-1.5 text-sm text-pen hover:underline">
                     <FileText size={14} />
                     {e.type === 'display' ? 'See the photo' : 'See the file'}
                   </button>

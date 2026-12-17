@@ -214,6 +214,14 @@ public sealed class FileMachine(string id, string name, string folder, string ty
         return e;
     }
 
+    /// <summary>"Out of range" is a result too. The next file may replace this one, so it is signed as it is, with no number and no test.</summary>
+    void Keep(string path)
+    {
+        var bytes = File.ReadAllBytes(path);
+        if (bytes.Length > 0 && !box.HasSigned(id, EventChain.Sha(bytes)))
+            box.Record(type, null, null, photo: bytes, machine: id);
+    }
+
     /// <summary>Half a file looks like a bad one, so a file is named only after it has stayed that way for a few looks.</summary>
     void NotTaken(string path, Exception e)
     {
@@ -225,6 +233,8 @@ public sealed class FileMachine(string id, string name, string folder, string ty
             _ => "the box can't open it",
         };
         stuck[path] = (looks, why);
+        if (looks == Patience && e is InvalidDataException && new FileInfo(path).Length <= MostBytes)
+            Keep(path);
         if (looks == Patience)
             log.LogWarning("{Machine}: {File} wasn't recorded: {Reason}", id, Path.GetFileName(path), e.Message);
     }
@@ -290,15 +300,39 @@ public sealed class PracticePort : IPortLink
     }
 }
 
-/// <summary>Speaks for the practice incubator: a temperature at the start and then every hour, as a real one would.</summary>
-public sealed class PracticeIncubator(PracticePort port, BoxState box) : BackgroundService
+/// <summary>
+/// Speaks for the practice incubator: a temperature every hour. The free host sleeps when nobody visits, and a real incubator would
+/// not, so at the start it also hands over what it logged while the box was off.
+/// </summary>
+public sealed class PracticeIncubator(PracticePort port, BoxState box, ILogger<PracticeIncubator> log) : BackgroundService
 {
+    const long Hour = 3_600_000;
+    const int MostDays = 40;
+
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
         while (!box.Joined) // nothing can be signed before that
             await Task.Delay(500, stop);
+        try
+        {
+            if ((await box.Head()).LastHeat is { } last)
+                CatchUp(last, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        }
+        catch (Exception e) when (!stop.IsCancellationRequested)
+        {
+            log.LogWarning("The incubator's own log could not be added: {Reason}", e.Message);
+        }
         using var hour = new PeriodicTimer(TimeSpan.FromHours(1));
-        do port.Send($"IN-01,{(32 + Random.Shared.NextDouble()).ToString("F1", CultureInfo.InvariantCulture)},C");
+        do port.Send($"IN-01,{Warmth().ToString("F1", CultureInfo.InvariantCulture)},C");
         while (await hour.WaitForNextTickAsync(stop));
     }
+
+    /// <summary>One temperature for every four hours it missed, with the time the incubator measured it.</summary>
+    public void CatchUp(long last, long now)
+    {
+        for (var at = Math.Max(last, now - MostDays * 24 * Hour) + 4 * Hour; at < now; at += 4 * Hour)
+            box.Record(EventTypes.Temperature, null, null, Math.Round(Warmth(), 1), "°C", machine: MachineList.Incubator, at: at);
+    }
+
+    static double Warmth() => 32 + Random.Shared.NextDouble();
 }

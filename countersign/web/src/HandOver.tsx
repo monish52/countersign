@@ -1,5 +1,5 @@
 import { ArrowRight } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { signIn, usePeople } from './api'
 import { Button, useToast } from './ui'
 
@@ -7,6 +7,7 @@ import { Button, useToast } from './ui'
 export function NotYours({ name }: { name: string }) {
   const lab = usePeople()
   const say = useToast()
+  const [busy, setBusy] = useState(false)
   const person = lab?.people.find((p) => p.name === name)
   return (
     <div
@@ -16,12 +17,16 @@ export function NotYours({ name }: { name: string }) {
       <p>{name} is doing this test, so only they can add to it.</p>
       {lab?.practice && person && (
         <Button
-          onClick={() =>
-            signIn(person.id, '1234').then(
-              () => say(`You are now ${name}.`),
-              (e: Error) => say(e.message, true),
-            )
-          }
+          busy={busy}
+          onClick={() => {
+            setBusy(true)
+            signIn(person.id, '1234')
+              .then(
+                () => say(`You are now ${name}.`),
+                (e: Error) => say(e.message, true),
+              )
+              .finally(() => setBusy(false))
+          }}
         >
           Continue as {name}
           <ArrowRight size={15} />
@@ -35,13 +40,17 @@ export function NotYours({ name }: { name: string }) {
 export function HandOver({ children, className = '' }: { children: ReactNode; className?: string }) {
   const lab = usePeople()
   const say = useToast()
+  const [busy, setBusy] = useState(false)
   const officer = lab?.people.find((p) => p.role === 'quality')
   const carryOn = async () => {
+    setBusy(true)
     try {
       await signIn(officer!.id, '1234')
       say(`You are now ${officer!.name}, ${officer!.title.toLowerCase()}.`)
     } catch (e) {
       say((e as Error).message, true)
+    } finally {
+      setBusy(false)
     }
   }
   return (
@@ -50,7 +59,7 @@ export function HandOver({ children, className = '' }: { children: ReactNode; cl
         <b className="font-medium">Next:</b> {children}
       </p>
       {lab?.practice && officer && (
-        <Button onClick={carryOn}>
+        <Button onClick={carryOn} busy={busy}>
           Continue as {officer.name}
           <ArrowRight size={15} />
         </Button>

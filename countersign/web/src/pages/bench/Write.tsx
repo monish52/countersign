@@ -58,6 +58,7 @@ export function Write({
   const [smudge, setSmudge] = useState<string | null>(null)
   const [reader, setReader] = useState<'claude' | 'onsite'>(claude ? 'claude' : 'onsite')
   const [reading, setReading] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
   const file = useRef<HTMLInputElement>(null)
   const go = useNavigate()
   const say = useToast()
@@ -176,6 +177,7 @@ export function Write({
     }
   }
   const submit = async () => {
+    setBusy(true)
     try {
       await upload(
         await getBlob(`/samples/${sample.id}/draw-sheet`, {
@@ -189,15 +191,23 @@ export function Write({
       )
     } catch (e) {
       say((e as Error).message, true)
+    } finally {
+      setBusy(false)
     }
   }
-  const print = async () => open(URL.createObjectURL(await getBlob(`/samples/${sample.id}/blank-sheet`)), '_blank')
+  const print = async () => {
+    try {
+      open(URL.createObjectURL(await getBlob(`/samples/${sample.id}/blank-sheet`)), '_blank')
+    } catch (e) {
+      say((e as Error).message, true)
+    }
+  }
 
   return (
     <div className="mt-5 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="space-y-4">
-        <section className="paper px-9 py-8 shadow-[0_26px_50px_-30px_rgb(22_35_31/.55)]">
-          <div className="mb-5 flex items-baseline justify-between text-ink">
+        <section className="paper px-4 py-6 sm:px-9 sm:py-8 shadow-[0_26px_50px_-30px_rgb(22_35_31/.55)]">
+          <div className="mb-5 flex flex-wrap items-baseline justify-between gap-x-4 text-ink">
             <h2 className="text-2xl font-semibold">Lab test sheet</h2>
             <span className="text-sm text-soft">
               {sample.product}, {sample.batch}
@@ -212,7 +222,7 @@ export function Write({
                   <div
                     key={f.key}
                     data-row={f.step && f.kind === 'number' ? f.key : undefined}
-                    className="grid min-h-[54px] grid-cols-[190px_minmax(0,1fr)] items-center gap-4 py-1.5"
+                    className="grid min-h-[54px] items-center gap-x-4 py-1.5 sm:grid-cols-[190px_minmax(0,1fr)]"
                   >
                     <label htmlFor={f.key} className="text-[15px] text-ink">
                       {f.label}
@@ -255,7 +265,7 @@ export function Write({
           </div>
         </section>
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={submit} busy={reading !== null} className="min-h-12 px-8 text-base">
+          <Button onClick={submit} busy={busy || reading !== null} className="min-h-12 px-8 text-base">
             Hand in the sheet
           </Button>
           <span className="ml-auto" />
@@ -277,7 +287,11 @@ export function Write({
           type="file"
           accept="image/png,image/jpeg,image/webp"
           hidden
-          onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])}
+          onChange={(e) => {
+            const picture = e.target.files?.[0]
+            e.target.value = '' // so the same picture can be chosen again after a failure
+            if (picture) void upload(picture)
+          }}
         />
         {d.sheet && (
           <p className="text-sm text-soft">
@@ -299,7 +313,7 @@ export function Write({
                 key={r}
                 onClick={() => set('remarks', v.remarks === r ? '' : r)}
                 aria-pressed={v.remarks === r}
-                className={`rounded-full border px-3 py-1 text-sm transition-colors ${v.remarks === r ? 'border-pen bg-[#dfe6fa] text-pen-deep' : 'border-[#b4beb9] bg-white hover:border-ink'}`}
+                className={`rounded-full border px-3 py-1 text-sm transition-colors max-sm:min-h-10 ${v.remarks === r ? 'border-pen bg-[#dfe6fa] text-pen-deep' : 'border-[#b4beb9] bg-white hover:border-ink'}`}
               >
                 {r}
               </button>

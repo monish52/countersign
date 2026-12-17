@@ -259,9 +259,7 @@ public sealed class Lab(Db db, ReaderChoice readers, Live live, IConfiguration c
                 // The incubator may hang on another box than the one that read this plate.
                 foreach (var boxId in Store.EventsOf(c, id).Concat(Readings.Temperatures(c, s)).Select(e => e.BoxId).Distinct().ToList())
                     if (Comparison.BoxProblems(c, boxId).Problems.Count > 0)
-                        throw new RuleBroken(
-                            $"The log of {boxId} was changed after it was signed. Nothing it recorded can be approved until that is explained."
-                        );
+                        throw new RuleBroken($"The log of {boxId} was changed after it was signed. Nothing it recorded can be approved any more.");
             var confirmed = c.ExecuteScalar<int>("SELECT COUNT(*) FROM findings WHERE sampleId = @id AND status = 'confirmed'", new { id });
             if ((confirmed > 0 || !approve) && string.IsNullOrWhiteSpace(note))
                 throw new RuleBroken(

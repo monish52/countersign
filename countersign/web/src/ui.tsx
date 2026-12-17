@@ -96,12 +96,7 @@ export const Page = ({
   actions?: ReactNode
   children: ReactNode
 }) => (
-  <motion.main
-    initial={{ opacity: 0, y: 6 }}
-    animate={{ opacity: 1, y: 0 }}
-    transition={{ duration: 0.22 }}
-    className="mx-auto w-full max-w-[1280px] px-8 pt-8 pb-20"
-  >
+  <main className="mx-auto w-full max-w-[1280px] px-8 pt-8 pb-20 max-sm:px-4 max-sm:pt-6">
     <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 className="text-[30px] leading-tight font-semibold">{title}</h1>
@@ -110,7 +105,7 @@ export const Page = ({
       {actions && <div className="no-print flex flex-wrap gap-2">{actions}</div>}
     </header>
     {children}
-  </motion.main>
+  </main>
 )
 /** Still loading, or it failed. A page that only spins hides the reason. */
 export const Loading = ({ error }: { error?: Error | null }) =>
@@ -125,8 +120,11 @@ export const Loading = ({ error }: { error?: Error | null }) =>
       </div>
     </div>
   ) : (
-    <div className="grid min-h-[50vh] place-items-center text-faint">
-      <Loader2 className="animate-spin" aria-label="Loading" />
+    <div role="status" className="grid min-h-[50vh] place-content-center justify-items-center gap-3 px-6 text-center text-faint">
+      <span className="late">
+        <Loader2 className="animate-spin" aria-label="Loading" />
+      </span>
+      <p className="late [animation-delay:3s]">Waking the server up. The first visit takes about 15 seconds.</p>
     </div>
   )
 export const Empty = ({ title, children }: { title: string; children?: ReactNode }) => (
@@ -240,7 +238,7 @@ export function Dialog({ open, title, onClose, children }: { open: boolean; titl
     <dialog
       ref={ref}
       onClose={onClose}
-      onClick={(e) => e.target === ref.current && onClose()}
+      onMouseDown={(e) => e.target === ref.current && onClose()} // not onClick: selecting text and letting go outside would close it
       className="m-auto w-[min(520px,92vw)] rounded-2xl bg-card p-0 text-ink shadow-[0_30px_80px_-20px_rgb(22_35_31/.5)] backdrop:bg-ink/45"
     >
       {open && (
@@ -382,7 +380,7 @@ export class Fault extends Component<{ children: ReactNode }, { error: Error | n
       <div role="alert" className="grid min-h-dvh place-items-center px-6 text-center">
         <div>
           <p className="font-display text-xl font-semibold">This page stopped working</p>
-          <p className="mt-1 text-soft">{this.state.error.message}</p>
+          <p className="mt-1 text-soft">Everything signed or sent is safe. Go back, and try once more.</p>
           <Button className="mt-4" onClick={() => location.assign('/')}>
             Back to the overview
           </Button>

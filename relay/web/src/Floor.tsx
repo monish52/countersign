@@ -133,7 +133,9 @@ function Rack({ id, title, count }: { id: string; title: string; count: number }
         <meshStandardMaterial color="#c3cec8" />
       </RoundedBox>
       <Html center position={labelAt(id, 1)} distanceFactor={13} zIndexRange={[5, 0]}>
-        <div className="rounded-full bg-ink px-3 py-1 text-[15px] font-medium whitespace-nowrap text-white select-none">
+        <div
+          className={`rounded-full bg-ink px-3 py-1 text-[15px] font-medium whitespace-nowrap text-white select-none max-sm:px-2 max-sm:text-[13px] ${id === 'out' ? 'max-sm:-translate-x-4' : ''}`}
+        >
           {title} <span className="digits">{count}</span>
         </div>
       </Html>
@@ -282,11 +284,11 @@ function Place({
             e.stopPropagation()
             onPick()
           }}
-          className={`min-w-28 rounded-xl px-3 py-1.5 text-left whitespace-nowrap select-none ${s.down ? 'bg-bad text-white' : 'bg-white/95 text-ink'} ${picked ? 'outline-2 outline-pen' : ''}`}
+          className={`min-w-28 rounded-xl px-3 py-1.5 text-left max-sm:min-w-0 max-sm:px-2 whitespace-nowrap select-none ${s.down ? 'bg-bad text-white' : 'bg-white/95 text-ink'} ${picked ? 'outline-2 outline-pen' : ''}`}
         >
-          <span className="flex items-baseline justify-between gap-3 text-[15px] font-medium">
+          <span className="flex items-baseline justify-between gap-3 text-[15px] font-medium max-sm:text-[13px]">
             {s.name}
-            <span className={`font-mono text-[13px] ${s.down ? 'text-white' : 'text-faint'}`}>
+            <span className={`font-mono text-[13px] max-sm:hidden ${s.down ? 'text-white' : 'text-faint'}`}>
               {tubes.length}/{s.slots}
             </span>
           </span>

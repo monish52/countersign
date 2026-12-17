@@ -335,9 +335,11 @@ public sealed class BoxTests : IDisposable
         scale.Watcher.WorkingOn("S-1", "before", recordByItself: true);
         scale.Shows(2.015);
         scale.Shows(2.0151); // only the last digit flickering
+        scale.Shows(2.2, steady: false); // powder is added
         scale.Shows(2.5);
         scale.Shows(0);
         scale.Shows(2.02);
+        scale.Shows(2.3, steady: false);
         scale.Shows(2.6);
         scale.Watcher.WorkingOn("S-1", "after", recordByItself: true); // the step changes before the dish comes off
         scale.Shows(2.6);
@@ -346,6 +348,31 @@ public sealed class BoxTests : IDisposable
             ["weight S-1 before 2.015", "weight_unsaved S-1 before 2.5", "weight S-1 before 2.02", "weight_unsaved S-1 before 2.6"],
             await scale.Signed()
         );
+    }
+
+    [Fact]
+    public async Task Dried_powder_that_slowly_takes_up_water_is_still_one_weighing()
+    {
+        var scale = await NewScale();
+        scale.Watcher.WorkingOn("S-1", "after", recordByItself: true);
+        foreach (var creeping in new[] { 1.9725, 1.9731, 1.9746, 1.9752 })
+            scale.Shows(creeping);
+        scale.Shows(0);
+        Assert.Equal(["weight S-1 after 1.9725"], await scale.Signed());
+    }
+
+    [Fact]
+    public async Task Every_weight_that_settled_on_the_pan_is_recorded()
+    {
+        var scale = await NewScale();
+        scale.Watcher.WorkingOn("S-1", "before", recordByItself: true);
+        foreach (var settled in new[] { 2.015, 2.5, 2.2 })
+        {
+            scale.Shows(settled, steady: false);
+            scale.Shows(settled);
+        }
+        scale.Shows(0);
+        Assert.Equal(["weight S-1 before 2.015", "weight_unsaved S-1 before 2.5", "weight_unsaved S-1 before 2.2"], await scale.Signed());
     }
 
     [Fact]
@@ -813,5 +840,21 @@ public sealed class BoxTests : IDisposable
         Assert.False(EventChain.IsGenuine(named, key));
         named.Machine = null;
         Assert.False(EventChain.IsGenuine(named, key));
+    }
+
+    [Fact]
+    public async Task The_incubator_hands_over_what_it_logged_while_the_box_was_off()
+    {
+        var box = await Started();
+        var incubator = new PracticeIncubator(new PracticePort(), box, NullLogger<PracticeIncubator>.Instance);
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        const long hour = 3_600_000;
+        incubator.CatchUp(now - 30 * hour, now);
+        Assert.Equal(7, box.Waiting); // every four hours, up to now
+        await box.Send(default);
+        Assert.Equal((0, (string?)null), (box.Waiting, box.Problem));
+        Assert.True((await box.Head()).LastHeat > now - 5 * hour);
+        incubator.CatchUp(now - 2 * hour, now); // nothing was missed
+        Assert.Equal(0, box.Waiting);
     }
 }

@@ -1,5 +1,4 @@
 import { ArrowRight } from 'lucide-react'
-import { motion } from 'motion/react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { type Method, queries, type SampleLine, send, useGet, useSetup } from '../../api'
@@ -8,9 +7,9 @@ import { Button, Dialog, Loading, Page, StatusPill } from '../../ui'
 export function Pick() {
   const { data: all, error } = useGet<SampleLine[]>('/samples')
   const samples = (all ?? []).filter((s) => s.status === 'waiting' || s.status === 'testing')
-  const methods = useSetup()?.methods ?? []
+  const methods = useSetup()?.methods
   const [adding, setAdding] = useState(false)
-  if (!all) return <Loading error={error} />
+  if (!all || !methods) return <Loading error={error} />
   return (
     <Page
       title="Bench"
@@ -18,29 +17,28 @@ export function Pick() {
       actions={<Button onClick={() => setAdding(true)}>Start a new test</Button>}
     >
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {samples.map((s, i) => {
+        {samples.map((s) => {
           const m = methods.find((x) => x.id === s.methodId)
           return (
-            <motion.div key={s.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
-              <Link
-                to={`/bench/${s.id}`}
-                className="card group flex h-full flex-col p-5 transition-[border-color,translate] duration-150 hover:-translate-y-0.5 hover:border-ink"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-sm">{s.id}</span>
-                  <span className="flex items-center gap-2">
-                    {s.onPaper && <span className="text-[13px] text-soft">On paper</span>}
-                    <StatusPill status={s.status} />
-                  </span>
-                </div>
-                <h2 className="mt-4 text-xl font-semibold">{m?.name}</h2>
-                <p className="text-soft">{m?.plain}</p>
-                <p className="mt-4 flex items-center justify-between border-t border-line pt-3 text-sm text-soft">
-                  {s.product}
-                  <ArrowRight size={17} className="transition-transform group-hover:translate-x-1" />
-                </p>
-              </Link>
-            </motion.div>
+            <Link
+              key={s.id}
+              to={`/bench/${s.id}`}
+              className="card group flex h-full flex-col p-5 transition-[border-color,translate] duration-150 hover:-translate-y-0.5 hover:border-ink"
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-sm">{s.id}</span>
+                <span className="flex items-center gap-2">
+                  {s.onPaper && <span className="text-[13px] text-soft">On paper</span>}
+                  <StatusPill status={s.status} />
+                </span>
+              </div>
+              <h2 className="mt-4 text-xl font-semibold">{m?.name}</h2>
+              <p className="text-soft">{m?.plain}</p>
+              <p className="mt-4 flex items-center justify-between border-t border-line pt-3 text-sm text-soft">
+                {s.product}
+                <ArrowRight size={17} className="transition-transform group-hover:translate-x-1" />
+              </p>
+            </Link>
           )
         })}
       </div>

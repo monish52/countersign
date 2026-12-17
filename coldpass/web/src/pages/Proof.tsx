@@ -1,9 +1,9 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { ShieldAlert, ShieldCheck, ThermometerSnowflake } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { type BagFull, call, rupees, useNetwork } from '../api'
+import { type BagFull, bags, call, rupees, useNetwork } from '../api'
 import { BagIcon } from '../parts'
 import { Button, Page, useTry } from '../ui'
 
@@ -16,8 +16,7 @@ export default function Proof() {
     [busy, setBusy] = useState(false)
   const check = async () => {
     setBusy(true)
-    setResult(null)
-    await attempt(async () => setResult(await call<Check>('/records/verify', {})))
+    if (!(await attempt(async () => setResult(await call<Check>('/records/verify', {}))))) setResult(null)
     setBusy(false)
   }
   return (
@@ -77,10 +76,14 @@ function Ending({ inBox, wards }: { inBox: boolean; wards: number }) {
   const attempt = useTry()
   const [id, setId] = useState<number | null>(null),
     [busy, setBusy] = useState(false)
-  const { data } = useQuery({ queryKey: ['bag', String(id)], queryFn: () => call<BagFull>(`/bags/${id}`), enabled: id !== null })
+  const { data } = useQuery({
+    queryKey: ['bag', String(id)],
+    queryFn: () => call<BagFull>(`/bags/${id}`),
+    enabled: id !== null,
+    placeholderData: keepPreviousData,
+  })
   const go = async () => {
     setBusy(true)
-    setId(null)
     await attempt(async () => {
       const { code } = await call<{ code: string }>('/ward/return', { inBox })
       setId(Number(code.slice(2)))
@@ -115,7 +118,9 @@ function Ending({ inBox, wards }: { inBox: boolean; wards: number }) {
           </motion.div>
         ) : (
           <span className={inBox ? 'text-digit-dim' : 'text-faint'}>
-            {wards > 0 ? `${wards} bags are in wards right now` : 'No ward has a bag yet. One will in a few minutes.'}
+            {wards > 0
+              ? `${bags(wards)} ${wards === 1 ? 'is' : 'are'} in wards right now`
+              : 'No ward has a bag yet. One will in a few minutes.'}
           </span>
         )}
       </div>
@@ -144,7 +149,7 @@ function Ending({ inBox, wards }: { inBox: boolean; wards: number }) {
         <button
           onClick={go}
           disabled={busy || wards === 0}
-          className={`min-h-9 rounded-[9px] px-3.5 text-sm font-medium disabled:opacity-50 ${inBox ? 'bg-digit text-ink' : 'border border-[#b4a97c] bg-white hover:border-ink'}`}
+          className={`min-h-9 rounded-[9px] px-3.5 max-sm:min-h-10 text-sm font-medium disabled:opacity-50 ${inBox ? 'bg-digit text-ink' : 'border border-[#b4a97c] bg-white hover:border-ink'}`}
         >
           Send one back
         </button>

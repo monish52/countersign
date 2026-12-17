@@ -1,6 +1,6 @@
 import { ArrowRight, Check } from 'lucide-react'
 import { useState } from 'react'
-import { type BoxEvent, num, queries, refOf, type SampleFull, send, usePeople } from '../../api'
+import { type BoxEvent, num, queries, refOf, type SampleFull, send, useMe, usePeople } from '../../api'
 import { Button, LinkButton } from '../../ui'
 import { HandOver } from '../../HandOver'
 import { show } from '../../readings'
@@ -40,7 +40,9 @@ export function Finish({ d, onDoNotUse }: { d: SampleFull; onDoNotUse: (e: BoxEv
           <span className="font-display text-5xl font-semibold tracking-tight" data-result>
             {num(result, d.method.fields.find((f) => f.key === d.method.resultField)!.decimals)}
           </span>
-          <span className="text-xl text-soft">{d.method.resultUnit}</span>
+          {result !== undefined && result !== null && (
+            <span className="text-xl text-soft">{result === 1 ? d.method.resultUnit.replace(/^spots/, 'spot') : d.method.resultUnit}</span>
+          )}
           {result === undefined || result === null ? (
             <span className="text-bad">The result can't be worked out. Look for a zero, or a machine set to another unit.</span>
           ) : (
@@ -64,7 +66,7 @@ export function Finish({ d, onDoNotUse }: { d: SampleFull; onDoNotUse: (e: BoxEv
             {unexplained.map((e) => (
               <li key={refOf(e)} className="flex items-center gap-4">
                 <span className="font-mono">{show(d, e)}</span>
-                <button onClick={() => setAsking(e)} className="text-sm font-medium text-pen hover:underline">
+                <button onClick={() => setAsking(e)} className="text-sm font-medium text-pen hover:underline max-sm:min-h-10">
                   Give a reason
                 </button>
               </li>
@@ -122,7 +124,7 @@ export const Sent = ({ d }: { d: SampleFull }) => (
       <div className="flex justify-center">
         <LinkButton to={`/samples/${d.sample.id}`}>See what the officer sees</LinkButton>
       </div>
-      <HandOver className="mt-6 text-left">a quality officer approves or rejects this test.</HandOver>
+      {useMe()?.role !== 'quality' && <HandOver className="mt-6 text-left">a quality officer approves or rejects this test.</HandOver>}
     </div>
   </section>
 )

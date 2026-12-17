@@ -1,6 +1,6 @@
 import { Search } from 'lucide-react'
 import { useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { type SampleLine, statusOrder, useGet, useSetup, when } from '../api'
 import { Button, Empty, Loading, Page, StatusPill, statusText } from '../ui'
 import { NewSample } from './bench/Pick'
@@ -9,11 +9,16 @@ export default function Samples() {
   const { data: all, error } = useGet<SampleLine[]>('/samples')
   const methods = useSetup()?.methods ?? []
   const [params, setParams] = useSearchParams()
-  const [q, setQ] = useState(''),
+  const [q, setQ] = useState(params.get('q') ?? ''),
     [adding, setAdding] = useState(false)
   const go = useNavigate()
   if (!all) return <Loading error={error} />
   const status = params.get('status')
+  // Both are kept in the address too, so coming back from a test finds the same list.
+  const show = (status: string | null, q: string) => {
+    setQ(q)
+    setParams({ ...(status && { status }), ...(q && { q }) }, { replace: true })
+  }
   const text = q.trim().toLowerCase()
   const name = (id: string) => methods.find((m) => m.id === id)?.name ?? ''
   const list = all.filter(
@@ -28,13 +33,13 @@ export default function Samples() {
       actions={<Button onClick={() => setAdding(true)}>Start a new test</Button>}
     >
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <label className="relative w-72">
+        <label className="relative w-72 max-w-full">
           <Search size={16} className="absolute top-1/2 left-3 -translate-y-1/2 text-faint" />
           <input
             type="search"
             aria-label="Search tests"
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => show(status, e.target.value)}
             placeholder="Number, product, batch or person"
             className="field pl-9! placeholder:text-faint"
           />
@@ -43,8 +48,8 @@ export default function Samples() {
           <button
             key={s ?? 'all'}
             aria-pressed={status === s}
-            onClick={() => setParams(s ? { status: s } : {})}
-            className={`min-h-9 rounded-full border px-3.5 text-sm ${status === s ? 'border-ink bg-ink text-white' : 'border-line bg-card text-soft hover:border-ink'}`}
+            onClick={() => show(s, q)}
+            className={`min-h-9 rounded-full max-sm:min-h-10 border px-3.5 text-sm ${status === s ? 'border-ink bg-ink text-white' : 'border-line bg-card text-soft hover:border-ink'}`}
           >
             {s ? statusText(s) : 'All'} {s ? all.filter((x) => x.status === s).length : all.length}
           </button>
@@ -71,18 +76,10 @@ export default function Samples() {
                   onClick={() => go(`/samples/${s.id}`)}
                   className="cursor-pointer border-b border-line last:border-0 hover:bg-bench/60"
                 >
-                  <td className="px-4 py-2.5 font-mono text-sm">
-                    <a
-                      href={`/samples/${s.id}`}
-                      onClick={(e) => {
-                        e.preventDefault()
-                        e.stopPropagation()
-                        go(`/samples/${s.id}`)
-                      }}
-                      className="hover:underline"
-                    >
+                  <td className="px-4 py-2.5 font-mono text-sm whitespace-nowrap">
+                    <Link to={`/samples/${s.id}`} onClick={(e) => e.stopPropagation()} className="hover:underline">
                       {s.id}
-                    </a>
+                    </Link>
                   </td>
                   <td className="px-4 py-2.5">
                     {s.product}

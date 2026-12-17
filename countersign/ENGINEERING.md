@@ -1,10 +1,10 @@
 # Engineering notes
 
-What Countersign promises, how to add a machine, and what was left out on purpose. For what it does and how to run it, see [README.md](README.md).
+For people who will read the code. For what Countersign does and how to run it, see [README.md](README.md).
 
 ## The structure
 
-The box records. The rules check. A person decides. Each is a separate piece of code.
+The box records, the rules check, and a person decides. Each is a separate piece of code.
 
 | Folder | Job | Good place to start reading |
 |---|---|---|
@@ -23,6 +23,8 @@ All of these are in `tests/Countersign.Tests`.
 | Promise | Test |
 |---|---|
 | A steady number from a port is signed with nobody pressing anything | `A_port_machine_signs_a_reading_by_itself_once_it_is_steady` |
+| A display is signed as soon as the camera reads it | `A_display_is_signed_as_soon_as_the_camera_reads_it` |
+| A screen that lost the bench can't put its reading on another test | `A_page_that_lost_the_bench_cannot_put_its_reading_on_another_test` |
 | A line the box doesn't understand is never guessed at | `A_line_the_box_does_not_understand_is_shown_and_never_guessed_at` |
 | A results file is copied before the next one replaces it | `A_results_file_is_copied_before_the_next_one_replaces_it` |
 | A half-written file is left until it is whole | `Half_a_file_is_left_until_it_is_whole` |
@@ -40,17 +42,17 @@ All of these are in `tests/Countersign.Tests`.
 | A reason never hides a reading that would have failed | `A_reason_never_hides_a_reading_that_would_have_failed` |
 | A reading that fits no step is still reported | `A_reading_that_fits_no_step_is_never_lost` |
 | Nobody can type over a machine's number | `A_number_can_be_typed_only_where_no_machine_spoke` |
-| A typed number is marked as unproven | `A_typed_number_counts_but_is_marked_as_unproven` |
-| It stays a problem if the machine answers later | `A_typed_number_stays_a_problem_when_the_machine_answers_later` |
-| A reading that belongs to no test is on the dashboard | `A_reading_that_belongs_to_no_test_is_shown_to_everybody` |
-| A test whose result can't be worked out is a problem | `A_test_whose_result_cannot_be_worked_out_is_never_quiet` |
+| A typed number counts, and is marked as unproven | `A_typed_number_counts_but_is_marked_as_unproven` |
+| A typed number stays a problem if the machine answers later | `A_typed_number_stays_a_problem_when_the_machine_answers_later` |
+| A reading that belongs to no test is on the overview | `A_reading_that_belongs_to_no_test_is_shown_to_everybody` |
+| A test whose result can't be worked out is a critical problem | `A_test_whose_result_cannot_be_worked_out_is_never_quiet` |
 
 **A plate is followed from label to photo**
 
 | Promise | Test |
 |---|---|
 | A count for a plate nobody collected is caught | `A_count_for_a_plate_nobody_collected_is_caught` |
-| A labelled plate that isn't collected within a day is on the dashboard | `A_plate_that_never_came_back_is_on_the_dashboard_until_somebody_collects_it` |
+| A labelled plate that isn't collected within a day is on the overview | `A_plate_that_never_came_back_is_on_the_dashboard_until_somebody_collects_it` |
 | A plate counted before 48 hours is caught | `A_plate_counted_before_two_days_is_too_soon` |
 | One temperature outside 30 to 35 °C is enough for a warning | `One_bad_temperature_is_enough` |
 | An incubator that said nothing, or went silent for half a day, is reported | `An_incubator_that_said_nothing_is_reported`, `An_incubator_that_was_silent_for_half_a_day_was_not_watching` |
@@ -63,7 +65,7 @@ All of these are in `tests/Countersign.Tests`.
 |---|---|
 | A test with a step missing can't be signed | `A_test_with_a_step_missing_cannot_be_finished` |
 | Nothing changes after the analyst signs | `Nothing_can_change_after_the_analyst_signs` |
-| A reading that arrives after that reopens the question, and never replaces the signed result | `A_reading_that_arrives_after_the_analyst_signed_reopens_the_question` |
+| A reading that arrives after the analyst signs never replaces the signed result, and goes to the officer | `A_reading_that_arrives_after_the_analyst_signed_reopens_the_question` |
 | The analyst can't sign past a reading they haven't seen | `The_analyst_cannot_sign_past_a_reading_they_have_not_seen` |
 | The officer can't sign past a reading they haven't seen | `The_officer_cannot_sign_past_a_reading_they_have_not_seen` |
 | The person who did the test can't decide its problems | `The_person_who_did_the_test_cannot_decide_its_problems` |
@@ -96,11 +98,11 @@ The scale is already wired for this. Start the box with `--ScalePort COM3` and i
 
 **From its files.** The steps are the same, with `AddFolder`. Today it watches a folder inside the box's data folder for `.csv` files in our own layout, so a real machine needs its folder and its layout added.
 
-**By camera.** The display reader knows one style of display, and a new style means training it again with `tools/Countersign.Train`. The code that takes a picture from a real camera still has to be written.
+**By camera.** The display reader knows one style of display, and a new style means training it again with `tools/Countersign.Train`. The box can't take a picture itself yet. The bench page can use a webcam for a plate, and for a display it sends a drawn picture.
 
 **A new kind of test** is data in `TestMethod.cs`: its steps, its limit and its sum. The checks read it from there. If it uses a kind of reading the bench screen hasn't shown before, that screen needs a new panel.
 
-The plan has AI drafting the function in step 2 from a sample of the machine's text, with a person checking it. That isn't built.
+Later, AI could draft the function in step 2 from a sample of the machine's text, for a person to check. That isn't built.
 
 ## Left out on purpose
 
@@ -130,9 +132,9 @@ The demo has to start with one command and run on a free host. Each item below a
 
 ## Choices a reviewer may question
 
-**Why can an analyst sign without explaining a reading?** Because a forced answer may not be a true one. The test goes to the quality officer as a critical problem, marked "No reason given".
+**Why can an analyst sign without explaining a reading?** A forced answer may not be a true one. The test goes to the quality officer as a critical problem, marked "No reason given".
 
-**Why allow a typed number at all?** Machines break. The number is marked "Typed by hand" and the officer is asked to look. It can't replace a number a machine already gave.
+**Why allow a typed number at all?** Machines break. The number is marked "Typed by hand" and the officer is asked to look. It can't replace a number a machine already gave. If the machine answers before the analyst signs, the machine's number counts and the typed one is still reported.
 
 **Why does a reason not settle the matter when the reading would have failed?** The software works out the test again with the reading that was left out. If that result is outside the limit, the problem stays critical, whatever the reason says.
 
@@ -146,9 +148,9 @@ The demo has to start with one command and run on a free host. Each item below a
 
 **Why is a result rounded before it meets the limit?** That is how drug tests are usually reported. It means 10.4 spots shows as 10 and passes "no more than 10".
 
-**Why sign a display reading before anyone agrees with it?** If a person could turn a number down first, a bad one could be photographed again until a better one came. Now "the camera misread it" is a reason like any other, and the officer sees the photo. A photo with no readable number leaves no record.
+**Why sign a display reading before anyone agrees with it?** If a person could turn a number down first, a bad one could be photographed again until a better one came. So the box signs first, and then the analyst says "Yes" or "No, the camera misread it". A "no" is a reason like any other, and the officer sees the photo. A photo with no readable number leaves no record.
 
-**What happens when two people use one box?** The last screen to open a step has the bench, and the other one is told. Each screen picks a random word for itself, so the box can say whose turn it is without naming a test.
+**What happens when two people use one box?** The last screen to open a step has the bench, and the other one is told. Each screen picks a random word for itself, so the box can say which screen has the bench without naming a test. A pH meter or air sampler sends only a number, so the practice ones refuse a screen that has lost the bench.
 
 ## Check it
 

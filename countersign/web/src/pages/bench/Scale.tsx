@@ -112,7 +112,7 @@ export function Scale({
         )
       }
     >
-      <div className="relative h-[270px] w-full max-w-[560px]">
+      <div className="relative h-[270px] w-full max-w-[560px] max-sm:[zoom:.65]">
         <div className="absolute right-4 bottom-0 w-[300px]">
           <div
             ref={pan}
@@ -123,8 +123,8 @@ export function Scale({
             <div className="rounded-lg bg-glass px-4 py-3 text-right shadow-[inset_0_2px_8px_rgb(0_0_0/.5)]">
               <span className="digits text-[34px] leading-none">{s ? s.value.toFixed(s.unit === 'g' ? 4 : 2) : '-.--'}</span>
               <span className="ml-2 font-mono text-digit-dim">{s?.unit}</span>
-              <span className={`mt-1.5 block text-left font-mono text-[12px] ${on && s?.stable ? 'text-digit' : 'text-digit-dim'}`}>
-                {on ? (s?.stable ? (byItself ? 'STEADY, RECORDED' : 'STEADY') : 'SETTLING') : 'READY'}
+              <span className={`mt-1.5 block text-left font-mono text-[12px] ${on && settled ? 'text-digit' : 'text-digit-dim'}`}>
+                {on ? (settled ? (byItself ? 'STEADY, RECORDED' : 'STEADY') : 'SETTLING') : 'READY'}
               </span>
             </div>
           </div>

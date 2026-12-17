@@ -24,7 +24,7 @@ export function Work({ id }: { id: string }) {
   const [writing, setWriting] = useState(false)
   const [counted, setCounted] = useState<number | null>(null)
   const say = useToast()
-  if (!d || !setup) return <Loading error={error} />
+  if (!d || !setup || !me) return <Loading error={error} />
 
   const events = [...d.events, ...local.filter((l) => !d.events.some((e) => e.seq === l.seq && e.boxId === l.boxId))].sort(
     (a, b) => a.seq - b.seq,
@@ -76,7 +76,7 @@ export function Work({ id }: { id: string }) {
             See the record
           </Link>
         </p>
-      ) : !d.sample.onPaper && me && me.id !== d.sample.analystId ? (
+      ) : !d.sample.onPaper && me.id !== d.sample.analystId && !d.sample.finishedAt ? (
         <NotYours name={d.analyst} />
       ) : !d.sample.onPaper ? (
         <Direct d={d} live={box.live} act={act} raw={box.raw} />
@@ -135,7 +135,7 @@ export function Work({ id }: { id: string }) {
             </li>
             <Printed stickers={stickersIn(events, d.method)} />
           </ol>
-          <AnimatePresence mode="wait">
+          <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={current?.key ?? 'done'}
               initial={{ opacity: 0, x: 14 }}

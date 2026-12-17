@@ -171,7 +171,7 @@ public sealed partial class Engine : BackgroundService
             if (s.World.Tubes.Count(t => t.StepsLeft > 0) + count > MostTubes)
                 throw new LabError("The lab is full. Wait for some tests to finish.");
             var o = AddOrder(recipeId, count, batch.Trim(), urgent, s.World.T + Math.Clamp(dueIn, 30, 2880), s.World.T);
-            Say("order", $"{o.Id}: {count} tubes for {o.Name.ToLowerInvariant()}, batch {o.Batch}{(urgent ? ", urgent" : "")}.");
+            Say("order", $"{o.Id}: {count} {(count == 1 ? "tube" : "tubes")} for {o.Name.ToLowerInvariant()}, batch {o.Batch}{(urgent ? ", urgent" : "")}.");
             stale = true;
             Save();
             return o.Id;

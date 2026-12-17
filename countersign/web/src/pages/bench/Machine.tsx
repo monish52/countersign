@@ -7,17 +7,17 @@ import { type Act, Slider, Station } from './parts'
 export function Machine({ id, step, method, act, runs }: { id: string; step: Step; method: Method; act: Act; runs: number }) {
   const [real, setReal] = useState(99.6),
     [run, setRun] = useState<'idle' | 'running' | number>('idle'),
-    [count, setCount] = useState(0)
+    [ran, setRan] = useState({ count: 0, value: real })
   const pass = (v: number) => v >= (method.low ?? -Infinity) && v <= (method.high ?? Infinity)
   const go = async () => {
     setRun('running')
-    setCount((c) => c + 1)
+    setRan((r) => ({ count: r.count + 1, value: real }))
     await new Promise((r) => setTimeout(r, 2300))
     const value = Number((real + (Math.random() - 0.5) * 0.3).toFixed(1))
     const e = await act('run', { sampleId: id, step: step.key, value })
     setRun(e?.value ?? 'idle')
   }
-  const peak = 14 + (real - 90) * 5.6
+  const peak = 14 + (ran.value - 90) * 5.6
   return (
     <Station
       title={step.label}
@@ -48,9 +48,9 @@ export function Machine({ id, step, method, act, runs }: { id: string; step: Ste
           {[30, 60, 90].map((y) => (
             <path key={y} d={`M0 ${y}H400`} stroke="#2a3c35" strokeDasharray="2 5" />
           ))}
-          {count > 0 && (
+          {ran.count > 0 && (
             <motion.path
-              key={count}
+              key={ran.count}
               d={`M0 118 C60 118 70 ${108} 84 ${108} S100 118 130 118 C190 118 200 ${118 - peak} 216 ${118 - peak} S240 118 280 118 C300 118 306 110 314 110 S326 118 400 118`}
               fill="none"
               stroke="#b6ee7a"

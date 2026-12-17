@@ -45,12 +45,12 @@ export function ReadingList({
             {!isScan && !locked && (
               <div className="mt-1">
                 {why ? (
-                  <button onClick={() => onUseAgain(e)} className="flex items-center gap-1 text-pen hover:underline">
+                  <button onClick={() => onUseAgain(e)} className="flex items-center gap-1 text-pen hover:underline max-sm:min-h-10">
                     <Undo2 size={13} />
                     Use it again
                   </button>
                 ) : (
-                  <button onClick={() => setAsking(e)} className="text-pen hover:underline">
+                  <button onClick={() => setAsking(e)} className="text-pen hover:underline max-sm:min-h-10">
                     {counts ? "Don't use this reading" : 'Give a reason'}
                   </button>
                 )}
@@ -113,7 +113,7 @@ export function WhyNot({
               type="button"
               onClick={() => setWhy(r)}
               aria-pressed={why === r}
-              className={`rounded-full border px-3.5 py-1.5 text-sm ${why === r ? 'border-ink bg-ink text-white' : 'border-line bg-white hover:border-ink'}`}
+              className={`rounded-full border px-3.5 py-1.5 text-sm max-sm:min-h-10 ${why === r ? 'border-ink bg-ink text-white' : 'border-line bg-white hover:border-ink'}`}
             >
               {r}
             </button>

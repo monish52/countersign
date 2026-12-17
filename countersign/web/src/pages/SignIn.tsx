@@ -1,8 +1,8 @@
-import { Check, X } from 'lucide-react'
+import { Check, Loader2, X } from 'lucide-react'
 import { motion } from 'motion/react'
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { signIn, usePeople } from '../api'
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { type Lab, signIn, useGet } from '../api'
 import { Face, Mark } from '../Shell'
 import { Button } from '../ui'
 
@@ -14,21 +14,22 @@ const story = [
 ]
 
 export default function SignInPage() {
-  const lab = usePeople(),
-    people = lab?.people ?? []
+  const { data: lab, error: noLab, refetch } = useGet<Lab>('/people')
   const [who, setWho] = useState('farah'),
     [typed, setPin] = useState<string | null>(null)
   const pin = typed ?? (lab?.practice ? '1234' : '')
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false)
   const go = useNavigate()
+  const back = (useLocation().state as { back?: string } | null)?.back ?? '/' // the page that was asked for before signing in
+  useEffect(() => void (document.title = 'Sign in · Countersign'), [])
   const submit = async (e: { preventDefault: () => void }) => {
     e.preventDefault()
     setBusy(true)
     setError('')
     try {
       await signIn(who, pin)
-      go('/')
+      go(back, { replace: true })
     } catch (x) {
       setError((x as Error).message)
     } finally {
@@ -80,9 +81,30 @@ export default function SignInPage() {
             <Mark />
             Countersign
           </div>
+          <p className="mb-6 text-soft lg:hidden">
+            A small box plugs into the lab's machines and records every reading, including the ones nobody used. A quality officer decides.
+          </p>
           <h2 className="text-2xl font-semibold">Who is working?</h2>
+          {back !== '/' && <p className="mt-1 text-soft">Sign in to open the page you asked for.</p>}
+          {lab?.practice && <p className="mt-1 text-soft">This is a practice lab, so you can be anyone. Farah sees the most.</p>}
           <div role="radiogroup" aria-label="Person" className="mt-5 space-y-2">
-            {people.map((p) => (
+            {!lab && !noLab && (
+              <div role="status" className="grid h-[330px] place-content-center justify-items-center gap-3 text-center text-faint">
+                <span className="late">
+                  <Loader2 className="animate-spin" aria-label="Loading" />
+                </span>
+                <p className="late [animation-delay:2s]">Waking the server up. The first visit takes about 15 seconds.</p>
+              </div>
+            )}
+            {!lab && noLab && (
+              <div role="alert" className="rounded-xl bg-bad-bg px-4 py-3 text-bad">
+                <p>{noLab.message}</p>
+                <Button type="button" look="plain" className="mt-3" onClick={() => refetch()}>
+                  Try again
+                </Button>
+              </div>
+            )}
+            {lab?.people.map((p) => (
               <label
                 key={p.id}
                 className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-pen ${who === p.id ? 'border-pen bg-white' : 'border-line bg-card hover:border-ink/40'}`}
@@ -107,13 +129,13 @@ export default function SignInPage() {
               className="field mt-1 font-mono tracking-[.3em]"
             />
           </label>
-          {lab?.practice && <p className="mt-1.5 text-sm text-faint">Practice lab. Everyone's PIN is 1234.</p>}
+          {lab?.practice && <p className="mt-1.5 text-sm text-faint">Everyone's PIN is 1234. It is filled in for you.</p>}
           {error && (
             <p role="alert" className="mt-3 rounded-lg bg-bad-bg px-3 py-2 text-sm text-bad">
               {error}
             </p>
           )}
-          <Button busy={busy} className="mt-5 min-h-11 w-full">
+          <Button busy={busy} disabled={!lab || !pin} className="mt-5 min-h-11 w-full">
             Sign in
           </Button>
         </form>

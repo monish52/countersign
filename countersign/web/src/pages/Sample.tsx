@@ -48,7 +48,11 @@ export default function Sample() {
     <Page
       title={
         <span className="flex flex-wrap items-center gap-3">
-          <Link to="/samples" aria-label="All tests" className="-ml-1 rounded-lg p-1 text-soft hover:bg-ink/6">
+          <Link
+            to="/samples"
+            aria-label="All tests"
+            className="-my-1 -ml-2 grid size-10 place-items-center rounded-lg text-soft hover:bg-ink/6"
+          >
             <ArrowLeft size={22} />
           </Link>
           {id}
@@ -120,7 +124,7 @@ export default function Sample() {
               <span>From the machine</span>
             </div>
             {!d.sheet && events.length === 0 ? (
-              <div className="card px-6 py-14 text-center text-soft">Nothing has happened yet. Open this sample on the bench to start.</div>
+              <div className="card px-6 py-14 text-center text-soft">Nothing has happened yet. The analyst starts it on the bench.</div>
             ) : (
               <div className="space-y-3">
                 {method.steps.map((s, i) => (

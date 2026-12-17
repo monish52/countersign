@@ -5,10 +5,16 @@ import { Link, useNavigate } from 'react-router-dom'
 import { day, dayKey, type FindingLine, type Overview as Data, type SampleLine, statusOrder, useGet, when, onDay } from '../api'
 import { LinkButton, Loading, Page, SeverityPill, StatusPill, statusText } from '../ui'
 
+/** The squares drop in and the numbers count up once. Coming back to the page shows it as it was. */
+let shown = false
+
 export default function Overview() {
   const { data: d, error } = useGet<Data>('/overview')
   const samples = useGet<SampleLine[]>('/samples').data
   const open = useGet<FindingLine[]>('/findings?status=open').data ?? []
+  useEffect(() => {
+    if (d && samples) shown = true
+  })
   if (!d || !samples) return <Loading error={error} />
   const p = d.period
   const r = d.readings
@@ -39,7 +45,7 @@ export default function Overview() {
               </p>
               <p className="max-w-[44ch] pb-1 text-soft">
                 readings came straight from a machine. {r.fromPhoto} were read from a photo, and{' '}
-                {r.typed === 1 ? '1 was' : `${r.typed} were`} typed by hand.
+                {r.typed === 1 ? '1 was' : `${r.typed} were`} typed by hand. Tests kept on paper are counted in the site report.
               </p>
             </div>
             <Month samples={samples} days={30} />
@@ -151,6 +157,9 @@ export default function Overview() {
           </section>
           <section className="card p-6">
             <h2 className="text-lg font-semibold">Kinds of problem</h2>
+            <p className="text-soft">
+              {p.problems === 0 ? 'None found in the last 30 days.' : `${p.problems} found in the last 30 days, decided or not.`}
+            </p>
             <ul className="mt-3 space-y-2.5">
               {p.rules.map((r) => {
                 const n = r.confirmed + r.open + r.cleared,
@@ -163,7 +172,7 @@ export default function Overview() {
                     </span>
                     <span className="mt-1 block h-2 rounded-r bg-ink/6">
                       <motion.span
-                        initial={{ width: 0 }}
+                        initial={shown ? false : { width: 0 }}
                         animate={{ width: `${(n / most) * 100}%` }}
                         transition={{ duration: 0.6 }}
                         className="block h-2 rounded-r bg-pen"
@@ -175,7 +184,7 @@ export default function Overview() {
             </ul>
           </section>
           <section className="card p-6">
-            <h2 className="text-lg font-semibold">Just now</h2>
+            <h2 className="text-lg font-semibold">What happened last</h2>
             <ul className="mt-3 space-y-2.5">
               {d.activity.slice(0, 6).map((a) => (
                 <li key={a.seq} className="flex justify-between gap-3 text-sm">
@@ -195,7 +204,7 @@ export default function Overview() {
 
 function Count({ to, className }: { to: number; className: string }) {
   const ref = useRef<HTMLSpanElement>(null)
-  const from = useRef(0)
+  const from = useRef(shown ? to : 0)
   useEffect(() => {
     const c = animate(from.current, to, {
       duration: 0.8,
@@ -232,7 +241,7 @@ function Month({ samples, days }: { samples: SampleLine[]; days: number }) {
             {c.list.map((s) => (
               <motion.button
                 key={s.id}
-                initial={{ opacity: 0, y: -14 }}
+                initial={shown ? false : { opacity: 0, y: -14 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.1 + i * 0.014 }}
                 aria-label={`${s.id}, ${bad(s) ? 'problem found' : 'no problem'}`}
@@ -274,7 +283,7 @@ function Month({ samples, days }: { samples: SampleLine[]; days: number }) {
               </span>
               Problem found
             </span>
-            <span className="text-faint">Point at a square, or click to open it</span>
+            <span className="text-faint">Each square is one test. Point at it, or click to open it</span>
           </>
         )}
       </div>
@@ -290,7 +299,7 @@ function Split({ explained, unexplained }: { explained: number; unexplained: num
       <div className="flex h-12 gap-[2px]">
         {explained > 0 && (
           <motion.div
-            initial={{ width: 0 }}
+            initial={shown ? false : { width: 0 }}
             animate={{ width: `${(explained / total) * 100}%` }}
             transition={{ duration: 0.6 }}
             className="rounded-l-lg bg-[#9fc7b6]"
@@ -298,7 +307,7 @@ function Split({ explained, unexplained }: { explained: number; unexplained: num
         )}
         {unexplained > 0 && (
           <motion.div
-            initial={{ width: 0 }}
+            initial={shown ? false : { width: 0 }}
             animate={{ width: `${(unexplained / total) * 100}%` }}
             transition={{ duration: 0.6, delay: 0.2 }}
             className="rounded-r-lg bg-bad"

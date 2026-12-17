@@ -19,7 +19,7 @@ export function Button({
     <button
       {...rest}
       disabled={rest.disabled || busy}
-      className={`inline-flex min-h-9 items-center justify-center gap-2 rounded-[9px] px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-[background,border-color,transform] duration-150 active:translate-y-px ${looks[look]} ${className}`}
+      className={`inline-flex min-h-9 items-center max-sm:min-h-10 justify-center gap-2 rounded-[9px] px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-[background,border-color,transform] duration-150 active:translate-y-px ${looks[look]} ${className}`}
     >
       {busy && <Loader2 size={15} className="animate-spin" />}
       {children}
@@ -28,12 +28,7 @@ export function Button({
 }
 
 export const Page = ({ title, lead, actions, children }: { title: string; lead?: ReactNode; actions?: ReactNode; children: ReactNode }) => (
-  <motion.main
-    initial={{ opacity: 0, y: 6 }}
-    animate={{ opacity: 1, y: 0 }}
-    transition={{ duration: 0.2 }}
-    className="mx-auto w-full max-w-[1280px] px-8 pt-8 pb-16"
-  >
+  <main className="mx-auto w-full max-w-[1280px] px-8 pt-8 pb-16 max-sm:px-6">
     <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 className="text-[30px] leading-tight font-semibold">{title}</h1>
@@ -42,7 +37,7 @@ export const Page = ({ title, lead, actions, children }: { title: string; lead?:
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </header>
     {children}
-  </motion.main>
+  </main>
 )
 
 export function Dialog({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {

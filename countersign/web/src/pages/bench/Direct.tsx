@@ -96,6 +96,13 @@ export function Direct({ d, live, act, raw }: { d: SampleFull; live: BoxLive | n
           <Button onClick={take}>Use the bench for this test</Button>
         </div>
       )}
+      {live && !live.online && !finished && (
+        <p role="status" className="rounded-xl bg-warn-bg px-4 py-3 text-warn lg:col-span-2">
+          {live.waiting > 0
+            ? 'The box has recorded it, but it has no network. Plug the cable back in and it will show here.'
+            : 'The box has no network. It still records, but nothing new shows here until you plug the cable back in.'}
+        </p>
+      )}
       <ol className="space-y-2">
         {d.method.steps.map((s, i) => {
           const here = !finished && s.key === current?.key
@@ -133,12 +140,12 @@ export function Direct({ d, live, act, raw }: { d: SampleFull; live: BoxLive | n
           {d.method.onPaper && !finished && d.events.length === 0 && (
             <button onClick={() => change('PUT', 'paper', { on: true })} className="flex items-center gap-1.5 hover:text-ink">
               <FileText size={14} />
-              This lab writes on paper
+              Keep this test on paper instead
             </button>
           )}
         </li>
       </ol>
-      <AnimatePresence mode="wait">
+      <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={finished ? 'sent' : (current?.key ?? 'finish')}
           initial={{ opacity: 0, x: 14 }}
@@ -166,7 +173,7 @@ export function Direct({ d, live, act, raw }: { d: SampleFull; live: BoxLive | n
                   onRight={() => setAt(first)}
                 />
               )}
-              {current.eventType === 'file' && <LeakTester {...station} step={current} limit={d.method.limit} />}
+              {current.eventType === 'file' && <LeakTester {...station} step={current} limit={d.method.limit} again={count > 0} />}
               {current.eventType === 'run' &&
                 (d.method.warming ? <Sampler {...station} step={current} /> : <Hplc {...station} step={current} method={d.method} />)}
               {current.eventType === 'photo' && (

@@ -19,13 +19,15 @@ export function BoxStrip({
     )
   // A box that can't do its work must never look healthy.
   const wrong = [live.problem, ...live.machines.filter((m) => m.problem).map((m) => `${m.name}: ${m.problem}`)].filter(Boolean)
+  // While the box is sending, a record waits for less than a second. That is no news.
+  const stuck = live.waiting > 0 && !(live.online && live.connected && !live.problem)
   return (
     <div className="glass flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3">
       <span className="flex items-center gap-2.5">
         <span
           className={`size-2.5 rounded-full ${live.online && live.connected && !live.problem ? 'bg-digit' : 'bg-[#ffb38a]'} [animation:pulse-dot_2s_infinite]`}
         />
-        <b className="font-medium text-white">{live.boxId}</b>
+        <b className="font-medium whitespace-nowrap text-white">{live.boxId}</b>
         <span className="text-digit-dim">
           {!live.online
             ? 'no network, still recording'
@@ -42,10 +44,10 @@ export function BoxStrip({
       <span className="text-sm text-digit-dim">
         Waiting to send{' '}
         <motion.span
-          key={live.waiting}
-          initial={{ scale: 1.5 }}
+          key={stuck ? live.waiting : 0}
+          initial={stuck ? { scale: 1.5 } : false}
           animate={{ scale: 1 }}
-          className={`inline-block ${live.waiting ? 'font-mono text-[#ffb38a]' : 'digits'}`}
+          className={`inline-block ${stuck ? 'font-mono text-[#ffb38a]' : 'digits'}`}
         >
           {live.waiting}
         </motion.span>

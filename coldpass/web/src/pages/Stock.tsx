@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Search } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { type Bag, call, daysText, groups, type Kind, percent, siteName, useNetwork } from '../api'
+import { type Bag, bags, call, daysText, groups, type Kind, percent, siteName, useNetwork } from '../api'
 import { BagIcon, levelOf } from '../parts'
 import { Page } from '../ui'
 
@@ -32,7 +32,7 @@ export default function Stock() {
                 key={k}
                 aria-pressed={kind === k}
                 onClick={() => setKind(k)}
-                className={`rounded-lg px-3 py-1 text-sm ${kind === k ? 'bg-ink text-white' : 'text-soft hover:text-ink'}`}
+                className={`rounded-lg px-3 py-1 text-sm max-sm:min-h-10 ${kind === k ? 'bg-ink text-white' : 'text-soft hover:text-ink'}`}
               >
                 {k === 'red' ? 'Red cells, 42 days' : 'Platelets, 5 days'}
               </button>
@@ -42,7 +42,7 @@ export default function Stock() {
             aria-label="Site"
             value={only ?? ''}
             onChange={(e) => setParams(e.target.value ? { site: e.target.value } : {})}
-            className="field w-auto!"
+            className="field w-auto! max-sm:min-h-10"
           >
             <option value="">All sites</option>
             {n.sites.map((s) => (
@@ -54,7 +54,7 @@ export default function Stock() {
         </>
       }
     >
-      <div className="sticky top-[61px] z-20 mb-4 flex min-h-14 flex-wrap items-center gap-4 rounded-xl border border-line bg-card/95 px-4 py-2">
+      <div className="sticky top-0 z-20 lg:top-[57px] mb-4 flex min-h-14 flex-wrap items-center gap-4 rounded-xl border border-line bg-card/95 px-4 py-2">
         <form
           onSubmit={(e) => {
             e.preventDefault()
@@ -83,6 +83,8 @@ export default function Stock() {
                   ? ` Chance of being used in time: ${percent(shown.chance)}.`
                   : ''}
           </p>
+        ) : q.trim() && all ? (
+          <p className="text-sm text-soft">No bag here has that number. Try the five digits on a bag.</p>
         ) : (
           <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-soft">
             <span className="flex items-center gap-1.5">
@@ -113,7 +115,8 @@ export default function Stock() {
               <h2 className="text-xl font-semibold">
                 {siteName(n, s.id)}{' '}
                 <span className="font-sans text-sm font-normal text-soft">
-                  {mine.length} bags{old ? `, ${old} with under ${kind === 'red' ? 'a week' : '36 hours'} left` : ''}
+                  {all && bags(mine.length)}
+                  {old ? `, ${old} with under ${kind === 'red' ? 'a week' : '36 hours'} left` : ''}
                 </span>
               </h2>
               <div className="mt-3 divide-y divide-line">

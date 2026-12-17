@@ -225,7 +225,21 @@ const store = {
 }
 export const signedIn = () => store.get() !== ''
 
-export const queries = new QueryClient({ defaultOptions: { queries: { staleTime: 5_000, retry: 1, refetchOnWindowFocus: false } } })
+/** No answer at all, or a 502 to 504 from the host in front of the server. A free host needs about 15 seconds to wake up, so it is worth asking again. */
+const asleep = (e: Error) => e instanceof Refused && (e.status === 0 || e.status >= 502)
+
+export const queries = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 5_000,
+      gcTime: 60 * 60_000, // a page seen once comes back at once
+      networkMode: 'always',
+      refetchOnWindowFocus: false,
+      retry: (tries, e) => tries < (asleep(e) ? 15 : 0),
+      retryDelay: 2_000,
+    },
+  },
+})
 
 // Pictures are held in memory under a blob: address. When the cache drops one, the address has to be given back too.
 queries.getQueryCache().subscribe((e) => {
@@ -242,24 +256,29 @@ export class Refused extends Error {
   }
 }
 
+/** While the practice lab is made again nobody is signed in, and that is no reason to leave the page. */
+let settingUp = false
+
 async function call(path: string, init: RequestInit = {}) {
   const headers = {
     ...(init.body && !(init.body instanceof FormData) ? { 'content-type': 'application/json' } : {}),
     authorization: `Bearer ${store.get()}`,
   }
   const r = await fetch(path, { ...init, headers }).catch(() => {
-    throw new Refused("The server can't be reached. Check that it is running.")
+    throw new Refused("The server isn't answering. It may be waking up, which takes about 15 seconds. Then try again.")
   })
-  if (r.status === 401 && path !== '/api/sign-in') {
+  if (r.status === 401 && path !== '/api/sign-in' && !settingUp) {
     store.clear()
-    location.assign('/sign-in')
+    location.reload() // asks who is working, then comes back to this page
   }
   if (!r.ok) throw new Refused((await r.json().catch(() => null))?.message ?? 'Something went wrong on the server. Try again.', r.status)
   return r
 }
 const body = (v: unknown) => JSON.stringify(v)
 export const get = async <T>(path: string): Promise<T> => {
-  const answer = await (await call(`/api${path}`)).json()
+  const answer = await (await call(`/api${path}`)).json().catch(() => {
+    throw new Refused('The server is still waking up. Try again in a few seconds.', 503) // the host sent a page of its own
+  })
   if (path === '/people') zone = (answer as Lab).timeZone
   return answer
 }
@@ -277,8 +296,19 @@ export async function signIn(userId: string, pin: string) {
   queries.removeQueries({ type: 'inactive' })
   await queries.invalidateQueries()
 }
-export async function signOut() {
-  await send('POST', '/sign-out').catch(() => {}) // the server ends the session; if it can't be reached, at least this browser forgets it
+/** Makes the practice lab again and signs in as the quality officer, who is there from the start. */
+export async function startAgain() {
+  settingUp = true
+  try {
+    await send('POST', '/practice/reset')
+    await signIn('farah', '1234')
+  } finally {
+    settingUp = false
+  }
+}
+export function signOut() {
+  // The server ends the session by itself. Nobody has to wait for that, and this browser forgets it either way.
+  void call('/api/sign-out', { method: 'POST', keepalive: true }).catch(() => {})
   store.clear()
   queries.clear()
   location.assign('/sign-in')
@@ -302,12 +332,13 @@ export const usePicture = (path: string | null | undefined) =>
     gcTime: 10 * 60_000,
   }).data
 
-/** The server says only that something changed. Every open query then asks again. */
+/** The server says only that something changed. Every open query then asks again. Answers whether the line to the server is down. */
 export function useLive() {
+  const [down, setDown] = useState(false)
   useEffect(() => {
     const hub = new HubConnectionBuilder()
       .withUrl('/live', { accessTokenFactory: store.get })
-      .withAutomaticReconnect()
+      .withAutomaticReconnect({ nextRetryDelayInMilliseconds: () => 3000 }) // never gives up: a sleeping server comes back
       .configureLogging(LogLevel.Error)
       .build()
     let timer = 0
@@ -319,14 +350,26 @@ export function useLive() {
       )
     }
     hub.on('changed', refresh)
-    hub.onreconnected(refresh)
+    hub.onreconnecting(() => setDown(true))
+    hub.onreconnected(() => {
+      setDown(false)
+      refresh()
+    })
     // Automatic reconnect only covers a lost connection, so the first one gets its own retry.
     let gone = false,
       retry = 0
     const begin = (): Promise<void> =>
-      hub.start().then(refresh, () => {
-        if (!gone) retry = window.setTimeout(begin, 3000)
-      })
+      hub.start().then(
+        () => {
+          setDown(false)
+          refresh()
+        },
+        () => {
+          if (gone) return
+          setDown(true)
+          retry = window.setTimeout(begin, 3000)
+        },
+      )
     const started = begin()
     return () => {
       gone = true
@@ -335,6 +378,7 @@ export function useLive() {
       started.then(() => hub.stop())
     }
   }, [])
+  return down
 }
 
 /** The bench box talks to this page directly, the way a box on the same desk would. */
@@ -343,13 +387,25 @@ export function useBox(url?: string) {
   const [lost, setLost] = useState(false)
   useEffect(() => {
     if (url === undefined) return
-    const source = new EventSource(`${url}/box/live`)
-    source.onmessage = (m) => {
-      setLive(JSON.parse(m.data))
-      setLost(false)
+    let source: EventSource,
+      retry = 0
+    const open = () => {
+      source = new EventSource(`${url}/box/live`)
+      source.onmessage = (m) => {
+        setLive(JSON.parse(m.data))
+        setLost(false)
+      }
+      source.onerror = () => {
+        setLost(true)
+        // The browser tries again after a dropped line, but not after an error page from a host that is waking up.
+        if (source.readyState === EventSource.CLOSED) retry = window.setTimeout(open, 3000)
+      }
     }
-    source.onerror = () => setLost(true)
-    return () => source.close()
+    open()
+    return () => {
+      clearTimeout(retry)
+      source.close()
+    }
   }, [url])
   const raw = async <T>(path: string, v: unknown = {}): Promise<T> => {
     // A box on the desk never sees the sign-in. A box beside the server is reached through it, and the server asks who it is.
