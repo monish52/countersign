@@ -156,17 +156,18 @@ function Count({ to, className }: { to: number; className: string }) {
 function Month({ samples, days }: { samples: SampleLine[]; days: number }) {
   const go = useNavigate()
   const [tip, setTip] = useState<SampleLine | null>(null)
-  const now = Date.now()
+  const [now] = useState(() => Date.now()) // if this moved at each hover, every column would be new to React and animate again
   const columns = Array.from({ length: days }, (_, i) => {
     const at = now - (days - 1 - i) * 86_400_000
-    return { at, list: samples.filter((s) => dayKey(s.createdAt) === dayKey(at) && !['waiting', 'testing'].includes(s.status)).reverse() }
+    const key = dayKey(at)
+    return { at, key, list: samples.filter((s) => dayKey(s.createdAt) === key && !['waiting', 'testing'].includes(s.status)).reverse() }
   })
   const bad = (s: SampleLine) => s.openCount + s.confirmedCount > 0
   return (
     <div className="mt-8">
       <div className="flex min-h-[132px] items-end gap-[3px] border-b border-line pb-1" onMouseLeave={() => setTip(null)}>
         {columns.map((c, i) => (
-          <div key={c.at} className="flex min-w-0 flex-1 flex-col-reverse items-center gap-[3px]">
+          <div key={c.key} className="flex min-w-0 flex-1 flex-col-reverse items-center gap-[3px]">
             {c.list.map((s) => (
               <motion.button
                 key={s.id}
