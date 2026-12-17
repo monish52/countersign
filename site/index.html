@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Countersign, Relay and Coldpass</title>
+    <meta name="description" content="Three working products that share one idea: a signed record of what really happened." />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#e9edea" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/wake.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the products</a>
+    <header class="wrap">
+      <span class="name"><img src="/favicon.svg" alt="" width="30" height="30" />Countersign</span>
+      <a href="https://github.com/monish52/countersign">Code on GitHub</a>
+    </header>
+
+    <main id="main">
+      <section class="wrap hero">
+        <div>
+          <h1>The paper says 2. <span>The photo shows 17.</span></h1>
+          <p class="lead">
+            Countersign is for labs that test medicines. It compares each handwritten sheet with signed records from the bench, and shows a
+            quality officer every place they disagree.
+          </p>
+          <a class="button" href="https://countersign-3ydw.onrender.com">Open Countersign</a>
+          <p class="state" data-wake="https://countersign-3ydw.onrender.com"></p>
+          <p class="note">Pick any person. Every practice PIN is 1234. <b>Guided demo</b>, at the bottom left, is a short tour.</p>
+        </div>
+        <img
+          class="shot"
+          src="/countersign.webp"
+          width="1042"
+          height="990"
+          alt="One sample in Countersign. On paper, 2 colonies. From the device, a signed photo of the plate with 17 colonies circled. A red cross marks the mismatch."
+        />
+      </section>
+
+      <section class="wrap">
+        <h2>Two more products on the same signed records</h2>
+        <div class="pair">
+          <article>
+            <img class="shot" src="/relay.webp" width="1387" height="802" alt="Relay's robot arm on a rail, moving samples between lab machines." />
+            <h3>Relay <span>A later stage of the business</span></h3>
+            <p>A robot lab that plans ahead and explains each move. When a test fails, it stops and asks a person.</p>
+            <a class="button quiet" href="https://relay-9zh8.onrender.com">Open Relay</a>
+            <p class="state" data-wake="https://relay-9zh8.onrender.com"></p>
+          </article>
+          <article>
+            <img class="shot" src="/coldpass.webp" width="1320" height="763" alt="Coldpass's map of five sites that share blood stock." />
+            <h3>Coldpass <span>Tested, then dropped</span></h3>
+            <p>Five sites share blood stock before it expires, with proof that each bag stayed cold.</p>
+            <a class="button quiet" href="https://coldpass.onrender.com">Open Coldpass</a>
+            <p class="state" data-wake="https://coldpass.onrender.com"></p>
+          </article>
+        </div>
+      </section>
+
+      <section class="wrap">
+        <h2>Check the work</h2>
+        <ul class="links">
+          <li>
+            <a href="https://github.com/monish52/countersign">Read the code and tests</a>
+            <span>All three products in one repo. The tests run on every push.</span>
+          </li>
+          <li>
+            <a href="https://github.com/monish52/countersign/blob/main/countersign/ENGINEERING.md">See what was left out, and why</a>
+            <span>The shortcuts taken for a demo, and what production would need.</span>
+          </li>
+          <li>
+            <a href="https://github.com/monish52/countersign#run-it-yourself">Run it yourself</a>
+            <span>One Docker command starts all three.</span>
+          </li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="wrap">
+      The scale, scanner, camera, robot and fridges are simulated. The people, batches and readings are made up. The rest is working software.
+    </footer>
+  </body>
+</html>

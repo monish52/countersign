@@ -8,6 +8,8 @@ services:
     region: singapore
     dockerfilePath: ./countersign/Dockerfile
     dockerContext: .
+    buildFilter: # rebuild only when its own files change
+      paths: ["countersign/**"]
     healthCheckPath: /health
     envVars:
       - key: DATABASE_URL # the address Neon gives you
@@ -21,6 +23,8 @@ services:
     region: singapore
     dockerfilePath: ./relay/Dockerfile
     dockerContext: .
+    buildFilter: # rebuild only when its own files change
+      paths: ["relay/**", "countersign/src/Countersign.Core/**", "countersign/Directory.Build.props"]
     healthCheckPath: /
   - type: web
     name: coldpass
@@ -29,4 +33,6 @@ services:
     region: singapore
     dockerfilePath: ./coldpass/Dockerfile
     dockerContext: .
+    buildFilter: # rebuild only when its own files change
+      paths: ["coldpass/**", "countersign/src/Countersign.Core/**", "countersign/Directory.Build.props"]
     healthCheckPath: /
