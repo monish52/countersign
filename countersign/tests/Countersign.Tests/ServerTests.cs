@@ -408,7 +408,9 @@ public class ServerTests(ServerFixture server) : IClassFixture<ServerFixture>
         var e = Bench(log, id);
         await Deliver(box, e[0], e[1]); // the cable is out before the last weighing is sent
         await Upload(meera, id, Sheet(id), new() { ["before"] = Face(e[1]), ["after"] = Face(e[2]) });
-        Assert.Equal("The sticker's record hasn't arrived", (await Get(meera, id)).GetProperty("findings")[0].GetProperty("title").GetString());
+        var waiting = await Get(meera, id);
+        Assert.True(waiting.GetProperty("findings").GetArrayLength() > 0, waiting.ToString()); // once failed on a busy PC, so it says what it saw
+        Assert.Equal("The sticker's record hasn't arrived", waiting.GetProperty("findings")[0].GetProperty("title").GetString());
         await Deliver(box, e[2], Label(log, e[2]));
         Assert.Empty(Rules(await Get(meera, id)));
     }

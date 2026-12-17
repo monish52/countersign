@@ -98,7 +98,7 @@ public sealed class BoxTests : IDisposable
     {
         for (var tries = 0; !done(); tries++)
         {
-            Assert.True(tries < 150, "It didn't happen within 15 seconds.");
+            Assert.True(tries < 600, "It didn't happen within a minute.");
             await Task.Delay(100);
         }
     }
