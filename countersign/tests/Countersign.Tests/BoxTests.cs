@@ -756,6 +756,24 @@ public sealed class BoxTests : IDisposable
     }
 
     [Fact]
+    public async Task A_result_out_of_range_is_kept_even_if_the_next_file_replaces_it()
+    {
+        var box = await Started();
+        var tester = LeakTester(box);
+        Directory.CreateDirectory(tester.Folder);
+        var same = Path.Combine(tester.Folder, "report.csv");
+        File.WriteAllText(same, "Sample,S-1\nResult,OVER,Pa\n");
+        LookForAWhile(tester);
+        LookForAWhile(tester);
+        Assert.Equal(1, box.Waiting); // signed once, with no number
+        File.WriteAllText(same, Report("S-1", 14.0, "10:09"));
+        Assert.Single(tester.Look());
+        await box.Send(default);
+        Assert.Equal((0, (string?)null), (box.Waiting, box.Problem));
+        Assert.Equal(1, Scalar("SELECT COUNT(*) FROM events WHERE type = 'file' AND value IS NULL AND sampleId IS NULL AND machine = 'LT-01'"));
+    }
+
+    [Fact]
     public async Task A_bad_file_that_is_put_right_is_taken_and_no_longer_named()
     {
         var box = await Started();

@@ -199,10 +199,10 @@ public sealed class FileMachine(string id, string name, string folder, string ty
         var mark = EventChain.Sha(bytes);
         if (taken.Contains(mark))
             return null;
+        var r = parse(Encoding.UTF8.GetString(bytes)) ?? throw new InvalidDataException("the box can't find a result in it");
         BoxEvent? e = null;
         if (!box.HasSigned(id, mark))
         {
-            var r = parse(Encoding.UTF8.GetString(bytes)) ?? throw new InvalidDataException("the box can't find a result in it");
             e = box.Record(type, r.SampleId, step, r.Value, r.Unit, bytes, id);
             view = view with
             {
@@ -218,7 +218,7 @@ public sealed class FileMachine(string id, string name, string folder, string ty
     void Keep(string path)
     {
         var bytes = File.ReadAllBytes(path);
-        if (bytes.Length > 0 && !box.HasSigned(id, EventChain.Sha(bytes)))
+        if (bytes.Length > 0 && taken.Add("unread " + EventChain.Sha(bytes)))
             box.Record(type, null, null, photo: bytes, machine: id);
     }
 
