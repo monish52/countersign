@@ -39,6 +39,10 @@ Countersign opens on http://localhost:5200 and Relay on http://localhost:5210. T
 
 Relay needs files from the `countersign` folder, so keep the two folders side by side.
 
+## Removed
+
+An earlier third demo, Coldpass, shared blood stock between sites. I built it, tested the idea and set it aside. Its code was removed from this repo on 18 December 2026 and is in the git history only. Nothing here uses it.
+
 ## More detail
 
 - [How I got here](https://countersign-hazel.vercel.app/thinking.html): the reasoning, from gene editing to a lab bench. Every number has its source in [thinking/claims.md](thinking/claims.md), and the real case is in [thinking/first-customer.md](thinking/first-customer.md).
