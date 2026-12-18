@@ -269,3 +269,7 @@ footer {
     text-align: center;
   }
 }
+
+video.shot {
+  background: #16231f;
+}
