@@ -121,15 +121,17 @@ public sealed class Seeder(Db db, OfflineReader reader, IConfiguration config, I
 
         db.Write(c =>
         {
-            foreach (
-                var t in (string[])
-                    ["audit", "marks", "typed", "findings", "stickers", "entries", "sheets", "photos", "events", "samples", "boxes", "sessions", "users"]
-            )
+            foreach (var t in (string[])["audit", "marks", "typed", "findings", "stickers", "entries", "sheets", "photos", "events", "samples", "boxes"])
                 c.Execute($"DELETE FROM {t}");
+            // The people are written over and not deleted, so everybody who is signed in stays signed in. Another visitor may be half-way through a tour.
             foreach (var p in People)
             {
                 c.Execute(
-                    "INSERT INTO users (id, position, name, role, title, pinHash, salt, pinRounds) VALUES (@Id, @position, @Name, @Role, @Title, @pin, @salt, @rounds)",
+                    """
+                    INSERT INTO users (id, position, name, role, title, pinHash, salt, pinRounds) VALUES (@Id, @position, @Name, @Role, @Title, @pin, @salt, @rounds)
+                    ON CONFLICT (id) DO UPDATE SET position = EXCLUDED.position, name = EXCLUDED.name, role = EXCLUDED.role, title = EXCLUDED.title,
+                        pinHash = EXCLUDED.pinHash, salt = EXCLUDED.salt, pinRounds = EXCLUDED.pinRounds, failedPins = 0, lockedUntil = NULL
+                    """,
                     new
                     {
                         p.Id,

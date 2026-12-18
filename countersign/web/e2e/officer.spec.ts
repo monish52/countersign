@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { signAndSend, signIn, slide, startTest } from './helpers'
+import { openGuide, signAndSend, signIn, slide, startTest } from './helpers'
 
 // The quality officer's side, and the faults that were once reported on it.
 
@@ -20,8 +20,7 @@ test('pointing at the month never draws it again', async ({ page }) => {
 
 test('every step of the guided demo points at something on the page', async ({ page }) => {
   await signIn(page, 'Farah')
-  await page.getByRole('button', { name: 'Guided demo' }).click()
-  const guide = page.getByRole('region', { name: 'Guided demo' })
+  const guide = await openGuide(page)
   for (let i = 1; i <= 6; i++) {
     await guide.getByRole('button', { name: `Go to step ${i}` }).click()
     await page.mouse.wheel(0, 4000)
@@ -41,8 +40,7 @@ test('every step of the guided demo points at something on the page', async ({ p
 
 test('the guide never covers the button it asks for', async ({ page }) => {
   await signIn(page, 'Farah')
-  await page.getByRole('button', { name: 'Guided demo' }).click()
-  const guide = page.getByRole('region', { name: 'Guided demo' })
+  const guide = await openGuide(page)
   const free = async (name: string) => {
     const button = page.getByRole('button', { name, exact: true }).first()
     await expect(button).toBeVisible()
@@ -57,28 +55,47 @@ test('the guide never covers the button it asks for', async ({ page }) => {
   await free('Take the photo')
 })
 
-test('a new tour starts in a lab nobody has worked in, and one left half-way carries on', async ({ page }) => {
+test('a new tour asks before it puts a used lab back, and nobody else is signed out', async ({ page, browser }) => {
   await signIn(page, 'Meera')
   const mine = await startTest(page, 'Water content') // somebody has worked in the lab
+  const other = await (await browser.newContext()).newPage() // a second visitor, half-way through something
+  await signIn(other, 'Kavya')
   await signIn(page, 'Farah') // a new visit
-  await page.getByRole('button', { name: 'Guided demo' }).click()
-  const guide = page.getByRole('region', { name: 'Guided demo' })
-  await expect(guide.getByRole('heading', { name: 'Getting the practice lab ready' })).toBeVisible()
-  await expect(guide.getByRole('heading', { name: 'A month in the lab' })).toBeVisible({ timeout: 80_000 })
-  const lab = () =>
+  const status = (id: string) =>
     page.evaluate(async (id) => {
-      const token = { authorization: `Bearer ${localStorage.getItem('token') ?? sessionStorage.getItem('token')}` }
+      const token = { authorization: `Bearer ${sessionStorage.getItem('token')}` }
       return {
         fresh: (await (await fetch('/api/people')).json()).fresh,
         mine: (await fetch(`/api/samples/${id}`, { headers: token })).status,
       }
-    }, mine)
-  expect(await lab()).toEqual({ fresh: true, mine: 404 }) // her test went with the old lab
+    }, id)
+
+  // "Use it as it is" leaves the lab alone, and the tour starts.
+  const guide = await openGuide(page, false)
+  expect(await status(mine)).toEqual({ fresh: false, mine: 200 })
+
+  // A new tour asks again, and "Put it back" starts the lab again.
+  await guide.getByRole('button', { name: 'Go to step 6' }).click()
+  await guide.getByRole('button', { name: 'Finish' }).click()
+  await page.getByRole('button', { name: 'Guided demo' }).click()
+  await expect(guide.getByRole('heading', { name: 'Start in a fresh practice lab?' })).toBeVisible()
+  await guide.getByRole('button', { name: 'Put it back' }).click()
+  await expect(guide.getByRole('heading', { name: 'Getting the practice lab ready' })).toBeVisible()
+  await expect(guide.getByRole('heading', { name: 'A month in the lab' })).toBeVisible({ timeout: 80_000 })
+  expect(await status(mine)).toEqual({ fresh: true, mine: 404 }) // her test went with the old lab
+  await expect(page.getByRole('button', { name: /Farah A/ })).toBeVisible() // still the person who signed in
   for (const step of [2, 3, 4]) {
     await guide.getByRole('button', { name: `Go to step ${step}` }).click()
     await expect(guide.getByRole('button', { name: 'Show me' })).toBeEnabled() // each step has its test again
   }
-  // Hiding the guide and opening it again is the same tour, so the lab is left alone.
+
+  // The second visitor was not signed out by it.
+  await other.reload()
+  await expect(other.getByRole('link', { name: 'Bench', exact: true })).toBeVisible()
+  await expect(other.getByRole('button', { name: /Kavya R/ })).toBeVisible()
+  await other.context().close()
+
+  // Hiding the guide and opening it again is the same tour, so nothing is asked.
   await page.getByRole('button', { name: 'Hide the guide' }).click()
   await page.getByRole('button', { name: 'Guided demo' }).click()
   await expect(guide.getByRole('heading', { name: 'Do a test yourself' })).toBeVisible()

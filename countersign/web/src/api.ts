@@ -257,9 +257,6 @@ export class Refused extends Error {
   }
 }
 
-/** While the practice lab is made again nobody is signed in, and that is no reason to leave the page. */
-let settingUp = false
-
 async function call(path: string, init: RequestInit = {}) {
   const headers = {
     ...(init.body && !(init.body instanceof FormData) ? { 'content-type': 'application/json' } : {}),
@@ -268,7 +265,7 @@ async function call(path: string, init: RequestInit = {}) {
   const r = await fetch(path, { ...init, headers }).catch(() => {
     throw new Refused("The server isn't answering. It may be waking up, which takes about 15 seconds. Then try again.")
   })
-  if (r.status === 401 && path !== '/api/sign-in' && !settingUp) {
+  if (r.status === 401 && path !== '/api/sign-in') {
     store.clear()
     location.reload() // asks who is working, then comes back to this page
   }
@@ -297,15 +294,12 @@ export async function signIn(userId: string, pin: string) {
   queries.removeQueries({ type: 'inactive' })
   await queries.invalidateQueries()
 }
-/** Makes the practice lab again and signs in as the quality officer, who is there from the start. */
+/** Makes the practice lab again. Everybody stays signed in as who they were. */
 export async function startAgain() {
-  settingUp = true
-  try {
-    await send('POST', '/practice/reset')
-    await signIn('farah', '1234')
-  } finally {
-    settingUp = false
-  }
+  await send('POST', '/practice/reset')
+  // Pages on screen ask again in the new lab; everything else is forgotten.
+  queries.removeQueries({ type: 'inactive' })
+  await queries.invalidateQueries()
 }
 export function signOut() {
   // The server ends the session by itself. Nobody has to wait for that, and this browser forgets it either way.

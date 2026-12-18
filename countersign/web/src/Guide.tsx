@@ -88,6 +88,7 @@ export default function Guide({ onClose }: { onClose: () => void }) {
   ]
   const move = (to: number) => {
     setAt(to)
+    setAbsent(false)
     sessionStorage.setItem('guide-step', String(to))
     if (!steps[to].gone) go(steps[to].to)
   }
@@ -95,33 +96,37 @@ export default function Guide({ onClose }: { onClose: () => void }) {
   const done = all !== undefined && s.gone // somebody already decided this one, or finished the test
   const say = useToast()
   const [looking, setLooking] = useState(false)
-  const [making, setMaking] = useState(false)
+  // 'check': a new tour is finding out whether the lab was used. 'ask': it was, and the visitor chooses. 'making': the lab is being put back.
+  const [mode, setMode] = useState<'tour' | 'check' | 'ask' | 'making'>(() =>
+    sessionStorage.getItem('guide-step') === null ? 'check' : 'tour',
+  )
+  const making = mode === 'making',
+    asking = mode === 'ask'
+  const [absent, setAbsent] = useState(false) // "Show me" found nothing, because somebody has dealt with it
   const room = useRef<HTMLDivElement>(null)
-  useEffect(() => void (making || point(s.spot)), [s.spot, making])
+  useEffect(() => void (mode === 'tour' && point(s.spot)), [s.spot, mode])
   /** Puts the practice lab back to the start, so every step has its test again. The server takes up to half a minute on a small host. */
   const again = async (to: number) => {
-    setMaking(true)
+    setMode('making')
     try {
       await startAgain()
       setAt(to)
+      setAbsent(false)
       sessionStorage.setItem('guide-step', String(to))
       go('/')
     } catch (e) {
       say((e as Error).message, true)
     } finally {
-      setMaking(false)
+      setMode('tour')
     }
   }
-  // A new tour begins in a lab nobody has worked in. One that was left half-way carries on where it was.
+  // A new tour in a lab somebody has worked in asks first: putting it back clears that work. One left half-way carries on where it was.
   useEffect(() => {
     if (sessionStorage.getItem('guide-step') !== null) return
     sessionStorage.setItem('guide-step', '0')
     void get<Lab>('/people')
-      .then((lab) => {
-        if (lab.practice && !lab.fresh) void again(0)
-      })
-      .catch(() => {}) // the tour still works in the lab as it is
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- once, when the guide opens
+      .then((lab) => setMode(lab.practice && !lab.fresh ? 'ask' : 'tour'))
+      .catch(() => setMode('tour')) // the tour still works in the lab as it is
   }, [])
   const finish = () => {
     sessionStorage.removeItem('guide-step')
@@ -133,7 +138,7 @@ export default function Guide({ onClose }: { onClose: () => void }) {
     setLooking(true)
     const there = await point(s.spot)
     setLooking(false)
-    if (!there) say('That one has been dealt with. Start the guided demo again and the practice lab is put back.', true)
+    setAbsent(!there) // the card then offers to put the lab back
   }
 
   return (
@@ -151,7 +156,9 @@ export default function Guide({ onClose }: { onClose: () => void }) {
         className={`glass pointer-events-auto absolute ${left ? 'left-[84px] lg:left-[232px]' : 'right-4'} bottom-4 w-[360px] cursor-grab p-4 max-sm:right-0 max-sm:left-auto max-sm:bottom-0 max-sm:w-[calc(100vw-84px)] shadow-[0_24px_60px_-18px_rgb(22_35_31/.6)] active:cursor-grabbing`}
       >
         <div className="flex items-start justify-between gap-3">
-          <h2 className="text-lg font-semibold text-white">{making ? 'Getting the practice lab ready' : s.title}</h2>
+          <h2 className="text-lg font-semibold text-white">
+            {making ? 'Getting the practice lab ready' : asking ? 'Start in a fresh practice lab?' : s.title}
+          </h2>
           <button
             onClick={onClose}
             aria-label="Close the guide"
@@ -161,10 +168,24 @@ export default function Guide({ onClose }: { onClose: () => void }) {
           </button>
         </div>
         <p className="mt-1 text-[15px] text-[#cfdad5]" role={making ? 'status' : undefined}>
-          {making ? 'Somebody has worked in it, so it is being put back to the start. This takes up to half a minute.' : s.text}
+          {making
+            ? 'It is being put back to the start. This takes up to half a minute.'
+            : asking
+              ? 'Somebody has worked in this one, so some steps may be finished. Putting it back takes up to half a minute and clears that work, for everybody using it.'
+              : s.text}
         </p>
-        {done && !making && (
-          <p className="mt-2 text-[15px] text-digit">
+        {asking && (
+          <div className="mt-4 flex justify-end gap-1.5">
+            <Button look="glass" className="max-sm:min-h-10" onClick={() => setMode('tour')}>
+              Use it as it is
+            </Button>
+            <Button look="glass" className="max-sm:min-h-10" onClick={() => again(0)}>
+              Put it back
+            </Button>
+          </div>
+        )}
+        {(done || absent) && mode === 'tour' && (
+          <p className="mt-2 text-[15px] text-digit" role="status">
             This one is already finished. Go to the next step, or{' '}
             <button onClick={() => again(at)} className="underline underline-offset-2 hover:text-white">
               put the practice lab back to the start
@@ -172,7 +193,7 @@ export default function Guide({ onClose }: { onClose: () => void }) {
             .
           </p>
         )}
-        <div className="mt-4 flex items-center gap-1.5">
+        <div className={`mt-4 flex items-center gap-1.5 ${asking ? 'hidden' : ''}`}>
           <span className="mr-auto text-sm text-digit-dim sm:hidden">
             {at + 1} of {steps.length}
           </span>

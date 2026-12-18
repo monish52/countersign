@@ -2,7 +2,7 @@
 
 **This is a public practice demo with made-up data. It is not a production system.**
 
-We reviewed the security ourselves on 17 December 2026. We read all the code, scanned the packages and the git history, and tried the attacks below on our own sites. That attack test was on the version before the box read machines directly. The new parts have since had two code reviews, and the tests named below run on every change.
+We reviewed the security ourselves on 17 December 2026. We read all the code, scanned the packages and the git history, and tried the attacks below on our own sites. That attack test was on the version before the box read machines directly. The new parts have since had two code reviews, and the tests named below run on every change. On 18 December, after that review, the guided demo learned to put the practice lab back to the start, and the front page gained a video and a 3D model.
 
 ## How it is hosted
 
@@ -12,6 +12,8 @@ Visitor ──HTTPS──> Render        Countersign: server + practice bench bo
                      └──TLS──>   Neon Postgres (the certificate is checked)
 Visitor ──HTTPS──> Render        Relay: one container, SQLite, no real data
 ```
+
+The front page takes scripts, styles, fonts, video and pictures only from itself. Pictures may also be `data:` or `blob:` addresses, which the 3D model draws its labels with, and the two demos' own icons, which show whether each one is awake.
 
 The secrets are the database address and the practice box's key. They are set in Render, not in this repo.
 
@@ -37,13 +39,13 @@ The secrets are the database address and the practice box's key. They are set in
 | Another website pressing our buttons | Countersign has no cookies. Relay and the box refuse requests from other sites | |
 | A stolen copy of the database | Session tokens are stored only as hashes. PINs are slow hashes, but a 4-digit PIN can still be worked out | |
 
-Open without signing in: the health check, the list of practice people, signing in, a box joining with a one-time code, a box delivering signed records, where a box's log ends, and the box's live display. That display names no test, but it does show the last thing each machine said.
+Open without signing in: the health check, the list of practice people (which also says whether anybody has worked in the practice lab since it was set up), signing in, a box joining with a one-time code, a box delivering signed records, where a box's log ends, and the box's live display. That display names no test, but it does show the last thing each machine said.
 
 ## Left open on purpose, because this is a demo
 
 | What | Why | In production |
 |---|---|---|
-| Everybody's PIN is 1234, and any visitor can reset the lab or tamper with a record | Trying to cheat is the point of the demo. Practice mode is off unless it is switched on | Practice mode stays off, and those addresses don't exist |
+| Everybody's PIN is 1234, and any visitor can reset the lab or tamper with a record | Trying to cheat is the point of the demo. The guided demo offers the reset to anyone who is signed in, and a reset signs nobody out. Practice mode is off unless it is switched on | Practice mode stays off, and those addresses don't exist |
 | Relay has no sign-in | It is a simulation with nothing to protect | The same sign-in as Countersign |
 | All visitors share one lab and one box | One free server. Each page is told when another one takes the bench, but any visitor can take it | A separate lab, database and key for each customer |
 | Any visitor can lock a practice person for five minutes | The other side of locking out PIN guessers | Company sign-in with a second factor, so there is no PIN to guess |

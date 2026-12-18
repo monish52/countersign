@@ -157,8 +157,8 @@ export default function Compare() {
             This run used {r.assume.tubes} tubes a day, {r.assume.people} {r.assume.people === 1 ? 'person' : 'people'} and{' '}
             {r.assume.writeMinutes} minutes of writing for each move. People work 09:00 to 18:00 with a 45-minute lunch. The robot works all
             night and drops 1 tube in 500. The planner isn't told which tubes are coming or when the broken machine will be back. These are
-            guesses, not measurements from a real lab. Tubes still unfinished after 24 hours count as 24 hours from the start of the day,
-            which flatters the people's lab.
+            guesses, made before any real lab was measured. Tubes still unfinished after 24 hours count as 24 hours from the start of the
+            day, which flatters the people's lab.
           </p>
         </>
       )}

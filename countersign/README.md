@@ -30,7 +30,7 @@ To work on the code you need Windows, the .NET 10 SDK, Node.js, and Docker for t
 ./run.ps1
 ```
 
-It opens `http://localhost:5200`. Every practice PIN is 1234. **Guided demo**, at the bottom left, is a tour of about four minutes. A new tour puts a used practice lab back to the start first, so every step has its test. To do that yourself, click your name at the bottom left and choose **Start the practice lab again**.
+It opens `http://localhost:5200`. Every practice PIN is 1234. **Guided demo**, at the bottom left, is a tour of about four minutes. In a practice lab somebody has worked in, a new tour offers to put it back to the start, so every step has its test. Nobody is signed out by that. To do it yourself, click your name at the bottom left and choose **Start the practice lab again**.
 
 ## How a reading travels
 

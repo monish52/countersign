@@ -34,6 +34,9 @@ public class PracticeLabTests(ServerFixture server) : IClassFixture<ServerFixtur
         var again = await (await server.As("farah")).PostAsync("/api/practice/reset", null);
         Assert.True(again.IsSuccessStatusCode, await again.Content.ReadAsStringAsync());
         Assert.True(await Fresh());
+        // Somebody else may be half-way through a tour, so setting the lab up again signs nobody out.
+        var me = await meera.GetFromJsonAsync<JsonElement>("/api/me");
+        Assert.Equal("Meera N", me.GetProperty("name").GetString());
         Assert.Equal(System.Net.HttpStatusCode.NotFound, (await (await server.As("meera")).GetAsync($"/api/samples/{id}")).StatusCode); // the test she started is gone
 
         // A reading taken at the bench for a test is somebody working, even before anything is signed.
