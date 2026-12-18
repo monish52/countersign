@@ -1,4 +1,4 @@
-# Build from the folder that holds countersign, relay and coldpass: docker build -f relay/Dockerfile .
+# Build from the folder that holds countersign and relay: docker build -f relay/Dockerfile .
 FROM node:24-slim AS web
 WORKDIR /relay/web
 COPY relay/web/package*.json ./

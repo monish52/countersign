@@ -198,10 +198,14 @@ main section {
   color: var(--soft);
 }
 
-.pair {
+.solo {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 40px;
+  gap: 56px;
+  align-items: center;
+}
+.solo h3 {
+  margin-top: 0;
 }
 .links {
   padding: 0;
@@ -229,9 +233,12 @@ footer {
 
 @media (max-width: 820px) {
   .hero,
-  .pair {
+  .solo {
     grid-template-columns: 1fr;
     gap: 40px;
+  }
+  .solo h3 {
+    margin-top: 22px;
   }
   .links li {
     grid-template-columns: 1fr;

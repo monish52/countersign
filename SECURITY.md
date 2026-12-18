@@ -10,7 +10,7 @@ We reviewed the security ourselves on 17 December 2026: reading all the code, sc
 Visitor ──HTTPS──> Vercel        the front page: plain files, no data
 Visitor ──HTTPS──> Render        Countersign: server + practice bench box, one container
                      └──TLS──>   Neon Postgres (the certificate is checked)
-Visitor ──HTTPS──> Render        Relay and Coldpass: one container each, SQLite, no real data
+Visitor ──HTTPS──> Render        Relay: one container, SQLite, no real data
 ```
 
 Secrets are the database address and the practice box's key. They are set in Render and are not in this repo.
@@ -34,7 +34,7 @@ Secrets are the database address and the practice box's key. They are set in Ren
 | Flooding | Limits on request size, changes a minute, orders, and total sheet pictures | `One_visitor_cannot_fill_the_lab_or_its_list_of_tests_for_good` (in Relay) |
 | SQL injection | Values are always sent as parameters | |
 | Scripts in the page, or our page inside another | React escapes text. A strict content security policy. No framing | |
-| Another website pressing our buttons | Countersign has no cookies. Relay, Coldpass and the box refuse requests from other sites | |
+| Another website pressing our buttons | Countersign has no cookies. Relay and the box refuse requests from other sites | |
 | A stolen copy of the database | Session tokens are stored only as hashes. PINs are slow hashes, but a 4-digit PIN can still be worked out | |
 
 **Open without signing in:** the health check, the list of practice people, signing in, a box joining with a one-time code, a box delivering signed records, where a box's log ends, and the box's live display. That display names no test. It does show the last thing each machine said.
@@ -44,7 +44,7 @@ Secrets are the database address and the practice box's key. They are set in Ren
 | What | Why | In production |
 |---|---|---|
 | **Everybody's PIN is 1234, and any visitor can reset the lab or tamper with a record** | Trying to cheat is the point of the demo. Practice mode is off unless it is switched on | Practice mode stays off, and those addresses don't exist |
-| **Relay and Coldpass have no sign-in** | They are simulations with nothing to protect | The same sign-in as Countersign |
+| **Relay has no sign-in** | It is a simulation with nothing to protect | The same sign-in as Countersign |
 | **All visitors share one lab and one box** | One free server. Each page is told when another one takes the bench, but any visitor can take it | A separate lab, database and key for each customer |
 | **Any visitor can lock a practice person for five minutes** | The other side of locking out PIN guessers | Company sign-in with a second factor, so there is no PIN to guess |
 | **The practice box signs whatever picture it is given** | There is no camera. Without practice mode this doesn't exist | The box takes the picture itself. **That part isn't written** |

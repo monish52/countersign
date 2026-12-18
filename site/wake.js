@@ -1,4 +1,4 @@
-// The demos sleep when nobody is using them. Opening this page wakes all three, so they are ready by the time you click.
+// The demos sleep when nobody is using them. Opening this page wakes both, so they are ready by the time you click.
 // Each demo's own small icon is the test: it only loads once that demo's server is really answering.
 const retryAfter = 10_000
 const giveUpAfter = 5 * 60_000

@@ -1,8 +1,0 @@
-<Solution>
-  <Folder Name="/src/">
-    <Project Path="src/Coldpass/Coldpass.csproj" />
-  </Folder>
-  <Folder Name="/tests/">
-    <Project Path="tests/Coldpass.Tests/Coldpass.Tests.csproj" />
-  </Folder>
-</Solution>

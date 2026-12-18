@@ -1,5 +1,5 @@
 # Runs everything: docker compose up --build
-# Countersign is on http://localhost:5200, Relay on 5210 and Coldpass on 5220.
+# Countersign is on http://localhost:5200 and Relay on 5210.
 name: countersign-all
 
 services:
@@ -25,9 +25,6 @@ services:
   relay:
     build: { context: ., dockerfile: relay/Dockerfile }
     ports: ["127.0.0.1:5210:8080"]
-  coldpass:
-    build: { context: ., dockerfile: coldpass/Dockerfile }
-    ports: ["127.0.0.1:5220:8080"]
 volumes:
   db:
   box:

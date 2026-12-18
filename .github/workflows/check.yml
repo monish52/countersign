@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        product: [countersign, relay, coldpass]
+        product: [countersign, relay]
     defaults:
       run:
         working-directory: ${{ matrix.product }}

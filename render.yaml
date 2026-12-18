@@ -1,4 +1,4 @@
-# Deploys all three on Render's free plan. In Render: New, Blueprint, then choose this repo.
+# Deploys Countersign and Relay on Render's free plan. In Render: New, Blueprint, then choose this repo.
 # Render asks for the two secret values below, and deploys only after the tests pass on GitHub. The database is a free Neon Postgres.
 services:
   - type: web
@@ -29,15 +29,4 @@ services:
     dockerContext: .
     buildFilter: # rebuild only when its own files change
       paths: ["relay/**", "countersign/src/Countersign.Core/**", "countersign/Directory.Build.props"]
-    healthCheckPath: /
-  - type: web
-    name: coldpass
-    runtime: docker
-    plan: free
-    autoDeployTrigger: checksPass
-    region: singapore
-    dockerfilePath: ./coldpass/Dockerfile
-    dockerContext: .
-    buildFilter: # rebuild only when its own files change
-      paths: ["coldpass/**", "countersign/src/Countersign.Core/**", "countersign/Directory.Build.props"]
     healthCheckPath: /
