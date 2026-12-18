@@ -15,7 +15,7 @@ export default function Boxes() {
   return (
     <Page
       title="Machines"
-      lead="Every machine the box can read, and the last thing it said. The box signs each reading with a key that never leaves it."
+      lead="Every machine the box can read, and the last thing it said. The box signs each reading with its own key."
       actions={admin ? <Button onClick={() => setAdding(true)}>Add a box</Button> : undefined}
     >
       <div className="grid items-start gap-6 xl:grid-cols-2">

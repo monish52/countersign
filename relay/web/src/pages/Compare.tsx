@@ -226,7 +226,7 @@ function Payback() {
         <p className="digits text-3xl">{people.toFixed(1)} analysts</p>
         <p className="mt-5 text-[15px]">
           {people > 2
-            ? 'Staff savings alone are unlikely to pay for this. Faster release, night work and a cleaner inspection record have to carry the rest.'
+            ? 'Staff savings cover part of this. Faster release and night work have to cover the rest.'
             : 'At these numbers, staff savings alone could pay for it.'}
         </p>
         <p className="mt-3 text-sm text-digit-dim">

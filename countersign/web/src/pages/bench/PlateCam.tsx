@@ -125,7 +125,7 @@ export function PlateCam({
             This plate needs {minHours} hours of warmth. It is ready {onDay(ready)}. A photo before then will be marked as too soon.
           </span>
         ) : (
-          'Choose how much grew. The box stamps the photo with its own clock and signs it, so nobody can swap it later.'
+          'Choose how much grew. The box stamps the photo with its own clock and signs it, so a swapped photo would show.'
         )
       }
       controls={
