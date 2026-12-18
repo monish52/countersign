@@ -103,6 +103,12 @@ header {
 header a {
   padding-block: 10px;
 }
+header nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 24px;
+}
 .name {
   display: flex;
   align-items: center;
@@ -207,8 +213,12 @@ main section {
 .solo h3 {
   margin-top: 0;
 }
-.solo > a {
+.solo > a,
+.hero > a {
   display: block;
+}
+.solo .button {
+  margin-top: 18px;
 }
 .flip > img {
   order: 2;
@@ -261,6 +271,14 @@ footer {
   }
 }
 @media (max-width: 480px) {
+  header {
+    flex-wrap: wrap;
+    padding-block: 16px 4px;
+  }
+  header nav {
+    width: 100%;
+    justify-content: flex-start;
+  }
   .wrap {
     width: calc(100% - 40px);
   }
@@ -272,4 +290,16 @@ footer {
 
 video.shot {
   background: #16231f;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+#video {
+  scroll-margin-top: 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }

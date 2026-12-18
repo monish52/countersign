@@ -15,7 +15,10 @@
     <a class="skip" href="#main">Skip to the products</a>
     <header class="wrap">
       <span class="name"><img src="/favicon.svg" alt="" width="30" height="30" />Countersign</span>
-      <a href="https://github.com/monish52/countersign">Code on GitHub</a>
+      <nav aria-label="On this page and elsewhere">
+        <a href="#video">Overview video</a>
+        <a href="https://github.com/monish52/countersign">Code on GitHub</a>
+      </nav>
     </header>
 
     <main id="main">
@@ -23,31 +26,52 @@
         <div>
           <h1>Every lab reading, <span>including the ones nobody used.</span></h1>
           <p class="lead">
-            Labs test every batch of medicine, and people still copy the results by hand. Our box plugs into the machines and records each
-            reading as it happens. A quality officer sees them all and decides.
+            Labs test every batch of medicine, and people still copy the results by hand. Our box sits on the lab bench, plugs into the
+            machines and records each reading as it happens. It is the size of a hardback book, and a module slides into the back for each
+            machine.
           </p>
-          <a class="button" href="https://countersign-3ydw.onrender.com">Open Countersign</a>
-          <p class="state" data-wake="https://countersign-3ydw.onrender.com"></p>
-          <p class="note">
-            Press <b>Sign in</b>. The practice PIN is already filled in. Then press <b>Guided demo</b>, at the bottom left. It takes about
-            four minutes.
-          </p>
+          <a class="button" href="/device/">Open the 3D model</a>
+          <p class="note">Turn it, click a part to read what it is, and pull it apart. The box is a design, shown here as a model.</p>
         </div>
-        <figure>
-          <img
+        <a href="/device/"
+          ><img
             class="shot"
-            src="/countersign.webp"
-            width="1200"
-            height="783"
-            alt="One glove leak test in Countersign. The first reading failed and is marked No reason given. The second passed and is marked Used."
-          />
-          <figcaption class="note">
-            A leak test on a glove. It failed first, then passed, and nobody said why. The quality officer sees both. Made-up data.
-          </figcaption>
-        </figure>
+            src="/box.webp"
+            width="1600"
+            height="900"
+            alt="The dark green Countersign box on a lab bench, between a scale, a pH meter, a plate camera, a scanner and a label printer."
+        /></a>
       </section>
 
       <section class="wrap">
+        <h2>The software, live</h2>
+        <article class="solo">
+          <figure>
+            <img
+              class="shot"
+              src="/countersign.webp"
+              width="1200"
+              height="783"
+              alt="One glove leak test in Countersign. The first reading failed and is marked No reason given. The second passed and is marked Used."
+            />
+            <figcaption class="note">
+              A leak test on a glove. It failed first, then passed, and nobody said why. The quality officer sees both. Made-up data.
+            </figcaption>
+          </figure>
+          <div>
+            <h3>Countersign <span>The business</span></h3>
+            <p>The box sends every reading here. A quality officer sees them all and decides. Try it in a practice lab.</p>
+            <a class="button" href="https://countersign-3ydw.onrender.com">Open Countersign</a>
+            <p class="state" data-wake="https://countersign-3ydw.onrender.com"></p>
+            <p class="note">
+              Press <b>Sign in</b>. The practice PIN is already filled in. Then press <b>Guided demo</b>, at the bottom left. It takes
+              about four minutes.
+            </p>
+          </div>
+        </article>
+      </section>
+
+      <section class="wrap" id="video">
         <h2>The overview, in 17 minutes</h2>
         <video class="shot" controls preload="metadata" poster="/overview.webp" width="1600" height="870">
           <source src="/overview.mp4" type="video/mp4" />
@@ -57,22 +81,6 @@
           opens a missing file on GitHub. That link works now:
           <a href="https://github.com/monish52/countersign/blob/main/thinking/first-customer.md">the case, with the official letter</a>.
         </p>
-      </section>
-
-      <section class="wrap">
-        <h2>The box, as a 3D model</h2>
-        <article class="solo">
-          <a href="/device/"><img class="shot" src="/box.webp" width="1600" height="900" alt="The dark green Countersign box on a lab bench, between a scale, a pH meter, a plate camera, a scanner and a label printer." /></a>
-          <div>
-            <h3>The size of a hardback book <span>It sits on the lab bench</span></h3>
-            <p>
-              Modules slide into the back, one for each machine: a port, a file copy or a camera. Turn the model, click a part to read what it
-              is, and pull the box apart.
-            </p>
-            <a class="button quiet" href="/device/">Open the 3D model</a>
-            <p class="note">The software is live. The box is a design, shown here as a model.</p>
-          </div>
-        </article>
       </section>
 
       <section class="wrap">
