@@ -139,6 +139,7 @@ The demo has to start with one command and run on a free host. Each item below i
 | Why round a result before it meets the limit? | Drug tests are usually reported that way. So 10.4 spots shows as 10 and passes "no more than 10" |
 | Why sign a display reading before anyone agrees with it? | Otherwise a bad number could be photographed again until a better one came. The box signs first, then the analyst says "Yes" or "No, the camera misread it", and the officer sees the photo. A photo with no readable number leaves no record |
 | What if two people use one box? | The last screen to open a step has the bench, and the other screen is told. Each screen picks a random word, so the box can name the screen without naming a test. The practice pH meter and air sampler refuse a screen that has lost the bench |
+| How does a guided tour always find its tests? | The practice lab keeps one flag in the database: has a person worked here since it was set up? A new tour puts a used lab back to the start first, and leaves an untouched one alone. A machine's own readings, such as the incubator's hourly temperature, don't count as work. Test: `The_lab_is_fresh_until_a_person_works_in_it_and_fresh_again_after_it_is_set_up_again` |
 
 ## Check it
 
