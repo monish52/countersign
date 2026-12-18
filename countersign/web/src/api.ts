@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 
 export type Person = { id: string; name: string; role: 'analyst' | 'quality' | 'admin'; title: string }
 /** What anyone may know before signing in. */
-export type Lab = { practice: boolean; timeZone: string; people: Person[] }
+export type Lab = { practice: boolean; fresh: boolean; timeZone: string; people: Person[] }
 export type Field = {
   key: string
   label: string

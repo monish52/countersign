@@ -14,12 +14,13 @@ public static class OpenEndpoints
             return new { ok = c.ExecuteScalar<int>("SELECT 1") == 1 };
         });
 
-        app.MapGet("/api/people", (Db db) =>
+        app.MapGet("/api/people", (Db db, Live live) =>
         {
             using var c = db.Open();
             return new
             {
                 practice,
+                fresh = practice && live.IsFresh(), // a new guided tour sets a used practice lab up again first
                 timeZone = Clock.ZoneName,
                 people = c.Query<UserRow>("SELECT id, name, role, title FROM users ORDER BY position")
                     .Select(u => new Person(u.Id, u.Name, u.Role, u.Title))

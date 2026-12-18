@@ -6,7 +6,11 @@ namespace Countersign.Server;
 /// <summary>The database's history, oldest first. A step that has shipped is never edited: a change is a new step at the end.</summary>
 public static class Migrations
 {
-    public static readonly Action<NpgsqlConnection>[] All = [FirstTables, TestsWithoutPaper, MachinesWithNames];
+    public static readonly Action<NpgsqlConnection>[] All = [FirstTables, TestsWithoutPaper, MachinesWithNames, LabInUse];
+
+    /// <summary>One row that says whether anybody has worked in the practice lab since it was last set up. A lab that was already running counts as used.</summary>
+    static void LabInUse(NpgsqlConnection c) =>
+        c.Execute("CREATE TABLE lab (one BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (one), used BOOLEAN NOT NULL DEFAULT TRUE); INSERT INTO lab DEFAULT VALUES;");
 
     /// <summary>A record can say which machine it came from, and can keep a results file as well as a photo.</summary>
     static void MachinesWithNames(NpgsqlConnection c) =>

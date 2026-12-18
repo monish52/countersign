@@ -99,8 +99,9 @@ public sealed class Intake(Db db, Live live)
                 Comparison.Run(c, s, Clock.Now());
             return new(box.LastSeq, problem);
         });
+        var byHand = events.Exists(e => e.SampleId is not null); // a person was at the bench; the incubator's own readings name no test
         foreach (var s in samples)
-            await live.Changed("sample", s);
+            await live.Changed("sample", s, byHand);
         if (events.Count > 0)
             await live.Changed("box", d.BoxId);
         return receipt;

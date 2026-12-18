@@ -57,6 +57,35 @@ test('the guide never covers the button it asks for', async ({ page }) => {
   await free('Take the photo')
 })
 
+test('a new tour starts in a lab nobody has worked in, and one left half-way carries on', async ({ page }) => {
+  await signIn(page, 'Meera')
+  const mine = await startTest(page, 'Water content') // somebody has worked in the lab
+  await signIn(page, 'Farah') // a new visit
+  await page.getByRole('button', { name: 'Guided demo' }).click()
+  const guide = page.getByRole('region', { name: 'Guided demo' })
+  await expect(guide.getByRole('heading', { name: 'Getting the practice lab ready' })).toBeVisible()
+  await expect(guide.getByRole('heading', { name: 'A month in the lab' })).toBeVisible({ timeout: 80_000 })
+  const lab = () =>
+    page.evaluate(async (id) => {
+      const token = { authorization: `Bearer ${localStorage.getItem('token') ?? sessionStorage.getItem('token')}` }
+      return {
+        fresh: (await (await fetch('/api/people')).json()).fresh,
+        mine: (await fetch(`/api/samples/${id}`, { headers: token })).status,
+      }
+    }, mine)
+  expect(await lab()).toEqual({ fresh: true, mine: 404 }) // her test went with the old lab
+  for (const step of [2, 3, 4]) {
+    await guide.getByRole('button', { name: `Go to step ${step}` }).click()
+    await expect(guide.getByRole('button', { name: 'Show me' })).toBeEnabled() // each step has its test again
+  }
+  // Hiding the guide and opening it again is the same tour, so the lab is left alone.
+  await page.getByRole('button', { name: 'Hide the guide' }).click()
+  await page.getByRole('button', { name: 'Guided demo' }).click()
+  await expect(guide.getByRole('heading', { name: 'Do a test yourself' })).toBeVisible()
+  await page.waitForTimeout(1500)
+  await expect(guide.getByRole('heading', { name: 'Do a test yourself' })).toBeVisible()
+})
+
 test('the dashboard agrees with the list of tests', async ({ page }) => {
   await signIn(page, 'Farah')
   const token = await page.evaluate(() => sessionStorage.getItem('token'))

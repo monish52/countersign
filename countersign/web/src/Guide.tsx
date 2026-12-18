@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowRight, X } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { type SampleLine, useGet } from './api'
+import { get, type Lab, type SampleLine, startAgain, useGet } from './api'
 import { Button, useToast } from './ui'
 
 /** Scrolls to the thing a step talks about and draws a ring round it. The page may still be loading, so it waits a little. */
@@ -95,8 +95,34 @@ export default function Guide({ onClose }: { onClose: () => void }) {
   const done = all !== undefined && s.gone // somebody already decided this one, or finished the test
   const say = useToast()
   const [looking, setLooking] = useState(false)
+  const [making, setMaking] = useState(false)
   const room = useRef<HTMLDivElement>(null)
-  useEffect(() => void point(s.spot), [s.spot])
+  useEffect(() => void (making || point(s.spot)), [s.spot, making])
+  /** Puts the practice lab back to the start, so every step has its test again. The server takes up to half a minute on a small host. */
+  const again = async (to: number) => {
+    setMaking(true)
+    try {
+      await startAgain()
+      setAt(to)
+      sessionStorage.setItem('guide-step', String(to))
+      go('/')
+    } catch (e) {
+      say((e as Error).message, true)
+    } finally {
+      setMaking(false)
+    }
+  }
+  // A new tour begins in a lab nobody has worked in. One that was left half-way carries on where it was.
+  useEffect(() => {
+    if (sessionStorage.getItem('guide-step') !== null) return
+    sessionStorage.setItem('guide-step', '0')
+    void get<Lab>('/people')
+      .then((lab) => {
+        if (lab.practice && !lab.fresh) void again(0)
+      })
+      .catch(() => {}) // the tour still works in the lab as it is
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- once, when the guide opens
+  }, [])
   const finish = () => {
     sessionStorage.removeItem('guide-step')
     onClose()
@@ -107,7 +133,7 @@ export default function Guide({ onClose }: { onClose: () => void }) {
     setLooking(true)
     const there = await point(s.spot)
     setLooking(false)
-    if (!there) say('That one has been dealt with. Start the practice lab again, from your name below the menu.', true)
+    if (!there) say('That one has been dealt with. Start the guided demo again and the practice lab is put back.', true)
   }
 
   return (
@@ -125,7 +151,7 @@ export default function Guide({ onClose }: { onClose: () => void }) {
         className={`glass pointer-events-auto absolute ${left ? 'left-[84px] lg:left-[232px]' : 'right-4'} bottom-4 w-[360px] cursor-grab p-4 max-sm:right-0 max-sm:left-auto max-sm:bottom-0 max-sm:w-[calc(100vw-84px)] shadow-[0_24px_60px_-18px_rgb(22_35_31/.6)] active:cursor-grabbing`}
       >
         <div className="flex items-start justify-between gap-3">
-          <h2 className="text-lg font-semibold text-white">{s.title}</h2>
+          <h2 className="text-lg font-semibold text-white">{making ? 'Getting the practice lab ready' : s.title}</h2>
           <button
             onClick={onClose}
             aria-label="Close the guide"
@@ -134,10 +160,16 @@ export default function Guide({ onClose }: { onClose: () => void }) {
             <X size={17} />
           </button>
         </div>
-        <p className="mt-1 text-[15px] text-[#cfdad5]">{s.text}</p>
-        {done && (
+        <p className="mt-1 text-[15px] text-[#cfdad5]" role={making ? 'status' : undefined}>
+          {making ? 'Somebody has worked in it, so it is being put back to the start. This takes up to half a minute.' : s.text}
+        </p>
+        {done && !making && (
           <p className="mt-2 text-[15px] text-digit">
-            This one is already finished. Go to the next step, or start the practice lab again from your name below the menu.
+            This one is already finished. Go to the next step, or{' '}
+            <button onClick={() => again(at)} className="underline underline-offset-2 hover:text-white">
+              put the practice lab back to the start
+            </button>
+            .
           </p>
         )}
         <div className="mt-4 flex items-center gap-1.5">
@@ -151,6 +183,7 @@ export default function Guide({ onClose }: { onClose: () => void }) {
                 aria-label={`Go to step ${i + 1}`}
                 aria-current={i === at ? 'step' : undefined}
                 onClick={() => move(i)}
+                disabled={making}
                 className="group py-3.5 pr-1.5"
               >
                 <span
@@ -159,18 +192,18 @@ export default function Guide({ onClose }: { onClose: () => void }) {
               </button>
             ))}
           </div>
-          <Button look="glass" className="max-sm:min-h-10" disabled={at === 0} onClick={() => move(at - 1)} aria-label="Back">
+          <Button look="glass" className="max-sm:min-h-10" disabled={at === 0 || making} onClick={() => move(at - 1)} aria-label="Back">
             <ArrowLeft size={15} />
           </Button>
-          <Button look="glass" className="max-sm:min-h-10" busy={looking} disabled={done || !all} onClick={show}>
+          <Button look="glass" className="max-sm:min-h-10" busy={looking || making} disabled={done || !all} onClick={show}>
             Show me
           </Button>
           {at < steps.length - 1 ? (
-            <Button look="glass" className="max-sm:min-h-10" onClick={() => move(at + 1)} aria-label="Next">
+            <Button look="glass" className="max-sm:min-h-10" disabled={making} onClick={() => move(at + 1)} aria-label="Next">
               <ArrowRight size={15} />
             </Button>
           ) : (
-            <Button look="glass" className="max-sm:min-h-10" onClick={finish}>
+            <Button look="glass" className="max-sm:min-h-10" disabled={making} onClick={finish}>
               Finish
             </Button>
           )}

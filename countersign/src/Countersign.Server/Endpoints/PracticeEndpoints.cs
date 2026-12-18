@@ -21,6 +21,7 @@ public static class PracticeEndpoints
         try
         {
             await Task.Run(seeder.Run);
+            live.Fresh();
         }
         finally
         {

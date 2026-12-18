@@ -63,7 +63,10 @@ if (practice)
     var seeder = app.Services.GetRequiredService<Seeder>();
     seeder.RestoreBoxKey();
     if (IsEmpty(db))
+    {
         seeder.Run();
+        app.Services.GetRequiredService<Live>().Fresh();
+    }
 }
 
 if (addressHeader is not null)
