@@ -1,0 +1,130 @@
+/* The thought-process page. It sits on top of the front page's style.css. */
+.read {
+  width: min(760px, 100% - 48px);
+  margin-inline: auto;
+  padding-bottom: 72px;
+}
+.read h1 {
+  margin: 28px 0 20px;
+}
+.read h2 {
+  margin: 60px 0 16px;
+  font-size: clamp(24px, 3vw, 30px);
+}
+.read p,
+.read ul,
+.read ol {
+  margin-bottom: 16px;
+  max-width: none;
+}
+.read ul {
+  padding-left: 22px;
+}
+.read li {
+  margin-bottom: 8px;
+}
+.read ol {
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.read ol li {
+  position: relative;
+  margin: 0;
+  padding: 0 0 18px 48px;
+  counter-increment: step;
+}
+.read ol li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: -2px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #b6ee7a;
+  font-size: 15px;
+  font-weight: 600;
+}
+.read ol li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 14px;
+  top: 32px;
+  bottom: 6px;
+  width: 2px;
+  background: var(--line);
+}
+.answer {
+  margin: 8px 0 0;
+  padding: 24px 28px 14px;
+  border-radius: 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+.answer h2 {
+  margin-top: 0;
+}
+.table {
+  overflow-x: auto;
+  margin: 8px 0 22px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16px;
+}
+th,
+td {
+  padding: 12px 18px 12px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+th {
+  font-weight: 600;
+  color: var(--soft);
+  font-size: 15px;
+}
+td:first-child {
+  width: 38%;
+  font-weight: 500;
+}
+sup {
+  line-height: 0;
+}
+sup a {
+  text-decoration: none;
+  font-size: 12px;
+}
+@media (max-width: 560px) {
+  .read {
+    width: calc(100% - 40px);
+  }
+  .answer {
+    padding: 20px 18px 8px;
+  }
+  thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  tr {
+    display: block;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  td,
+  td:first-child {
+    display: block;
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+  td:first-child {
+    margin-bottom: 4px;
+    font-weight: 600;
+  }
+}

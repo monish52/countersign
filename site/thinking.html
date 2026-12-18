@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>How I got here</title>
+    <meta name="description" content="From gene editing to a lab bench: what I learned, what I dropped, and where I was wrong." />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/thinking.css" />
+  </head>
+  <body>
+    <header class="wrap">
+      <a class="name" href="/"><img src="/favicon.svg" alt="" width="30" height="30" />Countersign</a>
+      <a href="https://github.com/monish52/countersign">Code on GitHub</a>
+    </header>
+    <main class="read">
+<h1>How I got here</h1>
+<p>The question I was given: how can AI, software and hardware help people live longer?</p>
+<section class="answer"><h2>My answer in one minute</h2>
+<ul>
+<li>Gene editing works, but very few people get it. The science is ahead of everything around it.</li>
+<li>I have no laboratory, so I can&#39;t improve the science. I can help prove that a medicine was made and tested properly.</li>
+<li>So I&#39;d start in the labs that test medicines. Countersign is a small box that plugs into lab machines and records every reading as it happens. A quality officer sees all of them, including the ones nobody used.</li>
+<li>In August 2026 a US regulator&#39;s letter described this kind of problem at a sister company of Fynd. It is the first lab I&#39;d talk to.</li>
+<li>Labs in India already pay for software that reads their machines. Countersign adds what happened to every reading, and starts in the germ lab.</li>
+</ul>
+</section><h2>The path</h2>
+<ol>
+<li>Learn how gene editing and drug discovery work. I&#39;m a software engineer and knew no biology.</li>
+<li>Imagine the best version, with no limits.</li>
+<li>Ask which part of it I could build without a laboratory.</li>
+<li>Test ten business ideas and drop the weak ones.</li>
+<li>Build two. One is the business, and one comes later.</li>
+<li>Change the main one, after asking why anybody should write a number by hand at all.</li>
+</ol>
+<h2>What I learned about the field</h2>
+<p>By its maker&#39;s count, more than 750 people have started on Casgevy, and about 200 have received it<sup><a href="https://github.com/monish52/countersign/blob/main/thinking/claims.md" aria-label="Source 1">1</a></sup>. Casgevy is the first approved medicine made with CRISPR, a tool that edits genes. It can take close to a year from start to finish<sup><a href="https://github.com/monish52/countersign/blob/main/thinking/claims.md" aria-label="Source 2">2</a></sup>. From what I read, the limit is beds, equipment, trained staff and scheduling. The editing itself works.</p>
+<p>Most medicines fail when they are tried in people. About 29% get through the second stage of human trials. Medicines from AI-first companies did better, at 45%, but that comes from only 46 of them and about half are still being tested<sup><a href="https://github.com/monish52/countersign/blob/main/thinking/claims.md" aria-label="Source 3">3</a></sup>.</p>
+<p>AI helps most at the start, with predicting protein shapes and scoring changes in DNA. I found nothing that shows it changing how these medicines are made. Someone may be doing it without saying so.</p>
+<h2>With no limits, what I would build</h2>
+<p>I&#39;d build one approved way of making gene-editing medicines, where only the instruction changes for each disease. The instruction tells the tool which part of the DNA to edit. Today every disease needs its own product, trial and approval. A US draft from February 2026 would let one product carry several instructions<sup><a href="https://github.com/monish52/countersign/blob/main/thinking/claims.md" aria-label="Source 4">4</a></sup>. It was still a draft when I checked on 16 December.</p>
+<p>I can&#39;t start there. I have no laboratory, and even under that draft each new version needs lab tests. But it would need things that have nothing to do with biology. Two of them became products.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>It would need</th>
+<th>So I built</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Lab records an inspector will believe</td>
+<td>Countersign</td>
+</tr>
+<tr>
+<td>Robots for repeated lab work</td>
+<td>Relay</td>
+</tr>
+</tbody></table></div>
+<h2>How I judged each idea</h2>
+<ol>
+<li>Will a private buyer pay? Government contracts are slow and go to the lowest price.</li>
+<li>Can it start without a laboratory, or a visit to every hospital?</li>
+<li>If anyone can build software with AI, what is still hard to copy?</li>
+<li>Can I show it working in days?</li>
+</ol>
+<p>The first question ended most of them. I either found no payer, or not one who pays enough.</p>
+<h2>What I dropped, and why</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Idea</th>
+<th>Why I dropped it</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Screening for inherited blood disease</td>
+<td>The government had already screened 7.19 crore people<sup><a href="https://github.com/monish52/countersign/blob/main/thinking/claims.md" aria-label="Source 5">5</a></sup>, with a test that costs under ₹50<sup><a href="https://github.com/monish52/countersign/blob/main/thinking/claims.md" aria-label="Source 6">6</a></sup></td>
+</tr>
+<tr>
+<td>Finding patients for trials</td>
+<td>New rules in October 2026 bar paying for each patient found<sup><a href="https://github.com/monish52/countersign/blob/main/thinking/claims.md" aria-label="Source 7">7</a></sup>. Finding patients is also under 3% of what a trial costs<sup><a href="https://github.com/monish52/countersign/blob/main/thinking/claims.md" aria-label="Source 8">8</a></sup></td>
+</tr>
+<tr>
+<td>Keeping hospital machines working</td>
+<td>Government buyers, late payment, and a visit to every hospital</td>
+</tr>
+<tr>
+<td>Blood-pressure care</td>
+<td>It has the best evidence for longer life of any idea here. I found nobody who would pay a private company to run it</td>
+</tr>
+<tr>
+<td>Sharing blood stock</td>
+<td>Sharing stock is easy to copy. Another Indian company already sells the locked box<sup><a href="https://github.com/monish52/countersign/blob/main/thinking/claims.md" aria-label="Source 10">10</a></sup></td>
+</tr>
+<tr>
+<td>Robot labs (Relay)</td>
+<td>I built it. In India a ₹1.5 crore robot has to free about ten analysts to pay for itself, by my sums. It comes later</td>
+</tr>
+</tbody></table></div>
+<h2>What was left</h2>
+<p>With AI tools I went through the 42 US regulator letters to Indian medicine sites that I could find, from January 2025 to November 2026. In 29 of them, a record was false, late, changed or destroyed. In 11 of those, only proof from a device would have shown it.</p>
+<p>One of those letters went to Reliance Life Sciences, a sister company of Fynd. Germ samples had been logged and counted, but staff confirmed they &quot;were not collected&quot;<sup><a href="https://github.com/monish52/countersign/blob/main/thinking/claims.md" aria-label="Source 11">11</a></sup>. I designed the first version around that case: <a href="https://github.com/monish52/countersign/blob/main/thinking/first-customer.md">the case, with the official letter</a>.</p>
+<h3>How the box reads a machine</h3>
+<p>Not every machine has a cable to plug into, so the box has three ways in.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Way in</th>
+<th>For</th>
+<th>Who reads it</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A port the maker already put there</td>
+<td>Scales, pH meters, many tablet testers</td>
+<td>The box, exactly</td>
+</tr>
+<tr>
+<td>The folder where a machine saves its results</td>
+<td>Leak testers, and machines run by a computer</td>
+<td>The box, exactly</td>
+</tr>
+<tr>
+<td>A camera</td>
+<td>Germ plates, and machines that only show a number</td>
+<td>Ordinary image processing counts the spots of germs. A small neural network reads a display</td>
+</tr>
+</tbody></table></div>
+<p>The box signs every reading as it comes in, also one from a display. The analyst can then say the camera misread it, and that stays in the record.</p>
+<p>We never open or change a machine. Labs that still write by hand can scan the sheet, and the software compares it with the machines.</p>
+<h3>Who else does this</h3>
+<p>Several Indian companies already read lab machines. One says it connected 336 machines for a single customer<sup><a href="https://github.com/monish52/countersign/blob/main/thinking/claims.md" aria-label="Source 12">12</a></sup>. Another starts at ₹2 lakh a site<sup><a href="https://github.com/monish52/countersign/blob/main/thinking/claims.md" aria-label="Source 13">13</a></sup>. Large foreign companies track germ plates by barcode.</p>
+<p>I found no seller in India who advertises showing the readings nobody used, across different machines. Two products do part of it. One scale maker&#39;s software keeps rejected results with the reason, on its own scales only. The software that runs HPLC, the machine that measures medicine strength, lets a user list the runs nobody processed. The rest is what Countersign is built for.</p>
+<h3>What is hard to copy</h3>
+<p>AI makes software quick to write, so the software alone is not the protection. Three things build up with time: the list of machines tested in real labs, the hardware on the bench, and each lab&#39;s own history. Nobody can go back and record last month.</p>
+<h3>The money</h3>
+<p>I&#39;d ask for ₹2 to 4 lakh a site each year for the germ-lab pack, and ₹50,000 for a 30-day trial. That is set against the market, where one seller starts at ₹2 lakh a site<sup><a href="https://github.com/monish52/countersign/blob/main/thinking/claims.md" aria-label="Source 13">13</a></sup>. It makes the first market ₹36 lakh to ₹2.64 crore a year. These are my own estimates, and the sums are in <a href="https://github.com/monish52/countersign/blob/main/thinking/claims.md#the-money">claims.md</a>.</p>
+<p>India has 606 sites that supply the US<sup><a href="https://github.com/monish52/countersign/blob/main/thinking/claims.md" aria-label="Source 14">14</a></sup>. At ₹4 lakh each, all of them together come to ₹24.2 crore a year, and with all four packs to ₹48.5 crore. After that come labs abroad, which answer to the same regulators.</p>
+<h3>The link to longer life</h3>
+<p>A medicine can only be trusted if it was tested properly. Every patient depends on that, and gene-editing medicines will need the same proof.</p>
+<h2>What changed my mind</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>I thought</th>
+<th>Then I found</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>The product is AI that reads factory records</td>
+<td>One drug company built its own reader, and it caught all 11 known errors in 1,061 pages<sup><a href="https://github.com/monish52/countersign/blob/main/thinking/claims.md" aria-label="Source 15">15</a></sup></td>
+</tr>
+<tr>
+<td>We should compare the handwriting with the machine</td>
+<td>If the box already has the machine&#39;s number, nobody needs to write it. Paper is now a side option</td>
+</tr>
+<tr>
+<td>A cable can read any machine</td>
+<td>It depends on the model. Some only save files, and some show a number and nothing else</td>
+</tr>
+<tr>
+<td>Start with scales, because every lab has them</td>
+<td>The real case was about germ plates and leak tests. I changed the order</td>
+</tr>
+<tr>
+<td>My robot planner was far better than simple rules</td>
+<td>It could see the future in its own test. I fixed that. It now takes 3.0 hours a sample against 3.5, on made-up days</td>
+</tr>
+<tr>
+<td>Putting the demo online changed nothing</td>
+<td>Strangers could press the lab box&#39;s buttons. A security review found it</td>
+</tr>
+</tbody></table></div>
+<h2>How I used AI</h2>
+<p>AI tools did most of the searching and wrote most of the code. I set the questions, chose and dropped the ideas, and pushed where an answer felt wrong. Reading the machines directly came from me asking why we needed the handwritten note at all.</p>
+<p>I ran the factory research twice and compared the two, so every claim says how sure I am of it.</p>
+<h2>Check it yourself</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>To check</th>
+<th>Open</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Every number above, its source and how sure I am</td>
+<td><a href="https://github.com/monish52/countersign/blob/main/thinking/claims.md">claims.md</a></td>
+</tr>
+<tr>
+<td>The real case, and the regulator&#39;s letter</td>
+<td><a href="https://github.com/monish52/countersign/blob/main/thinking/first-customer.md">first-customer.md</a></td>
+</tr>
+<tr>
+<td>The live products</td>
+<td><a href="https://countersign-hazel.vercel.app">Front page</a></td>
+</tr>
+<tr>
+<td>The code and its tests</td>
+<td><a href="https://github.com/monish52/countersign">The repo</a></td>
+</tr>
+<tr>
+<td>What is protected, and what isn&#39;t</td>
+<td><a href="https://github.com/monish52/countersign/blob/main/SECURITY.md">SECURITY.md</a></td>
+</tr>
+</tbody></table></div>
+<p>If you use an AI to check this, ask it whether the code does what its README says, and whether each number matches its source.</p>
+
+    </main>
+  </body>
+</html>
