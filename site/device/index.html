@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Countersign box: 3D mock-up</title>
+    <meta name="robots" content="noindex" />
+    <meta name="description" content="A 3D mock-up of the Countersign box, the small box that reads lab machines directly. Turn it, click a part, and pull it apart." />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main id="stage">
+      <canvas id="view" aria-label="A 3D model of the Countersign box. Drag to turn it."></canvas>
+      <div id="overlay"></div>
+      <div id="caption">
+        <h1 id="viewTitle">Countersign box</h1>
+        <p id="viewSub">Loading the model.</p>
+      </div>
+      <div id="shotCaption">
+        <h1 id="shotTitle"></h1>
+        <p id="shotSub"></p>
+      </div>
+      <div id="note">A mock-up for discussion. It shows the design, and no working device exists yet. Sizes are real, in millimetres.</div>
+    </main>
+    <aside id="panel">
+      <header>
+        <a class="back" href="/">&larr; Back to Countersign</a>
+        <h1>Countersign box</h1>
+        <p>A 3D mock-up. Drag to turn it, scroll or pinch to zoom, and click a part to read what it is.</p>
+      </header>
+      <nav id="views" aria-label="Views"></nav>
+      <div id="pullWrap">
+        <label for="pull">Pull it apart: modules first, then the lid</label>
+        <input id="pull" type="range" min="0" max="100" value="0" />
+      </div>
+      <div class="row">
+        <label><input id="labels" type="checkbox" checked /> Show labels</label>
+        <button id="reset">Reset the view</button>
+      </div>
+      <section id="part" aria-live="polite"></section>
+      <section id="list" aria-label="Parts in this view"></section>
+      <footer>The software in this design is built and live. The hardware is a design only: nothing here has been made or tested.</footer>
+    </aside>
+    <script src="app.js"></script>
+  </body>
+</html>

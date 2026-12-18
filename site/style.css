@@ -207,6 +207,12 @@ main section {
 .solo h3 {
   margin-top: 0;
 }
+.solo > a {
+  display: block;
+}
+.flip > img {
+  order: 2;
+}
 .links {
   padding: 0;
   list-style: none;
@@ -239,6 +245,9 @@ footer {
   }
   .solo h3 {
     margin-top: 22px;
+  }
+  .flip > img {
+    order: 0;
   }
   .links li {
     grid-template-columns: 1fr;
